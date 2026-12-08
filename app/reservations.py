@@ -16,6 +16,9 @@ from .db import SEAT_LAYOUT, write_transaction
 from .reservation_state import (
     CHECK_IN_WINDOW,
     MSG_ALREADY_COMPLETED,
+    MSG_CHECK_IN_EXPIRED,
+    TIMEOUT_AUTO_END,
+    TIMEOUT_NO_SHOW,
     Reservation,
     ReservationError,
 )
@@ -226,52 +229,147 @@ def _load(db, reservation_id: int) -> Reservation | None:
     return Reservation(row, usage)
 
 
-def cancel_reservation(db, user_id: str, reservation_id: int, now: datetime) -> Reservation:
-    """본인 예약만 직접 취소한다 (R-30~R-35, D-01). 상태 판단은 상태 객체가 한다."""
+# --- 시간 초과 처리 (S-01, S-03, R-51, R-52, R-60~R-63, D-06) ---------------------
+#
+# 모든 쓰기는 BEGIN IMMEDIATE 트랜잭션 안에서 최신 상태를 다시 읽은 뒤 한다.
+# 쓰기 트랜잭션은 한 번에 하나만 실행되므로, 정기 작업과 사용자 요청이 겹쳐도
+# 나중에 실행된 쪽은 이미 바뀐 상태(Cancelled·Completed)를 보고 아무것도 하지 않는다.
+# 추가로 UPDATE 조건(status = 'CONFIRMED', check_out_at IS NULL)과
+# NoShowRecords.reservation_id UNIQUE 제약이 중복 기록과 덮어쓰기를 막는다.
+
+
+def _save_timeout(db, reservation: Reservation, outcome: str | None) -> None:
+    """handle_timeout 결과를 같은 트랜잭션에서 저장한다."""
+    rid = reservation.reservation_id
+    if outcome == TIMEOUT_NO_SHOW:
+        updated = db.execute(
+            "UPDATE Reservations SET status = 'CANCELLED', cancelled_at = ?, cancel_reason = 'NO_SHOW' "
+            "WHERE reservation_id = ? AND status = 'CONFIRMED' "
+            "AND NOT EXISTS (SELECT 1 FROM SeatUsages WHERE reservation_id = ?)",
+            (reservation.cancelled_at, rid, rid),
+        ).rowcount
+        if updated != 1:
+            raise RuntimeError(f"예약 {rid}의 자동 취소 조건이 맞지 않습니다.")
+        # R-61, R-63: occurred_at = S + 15분, user_id = 예약의 user_id
+        db.execute(
+            "INSERT INTO NoShowRecords (reservation_id, user_id, occurred_at) VALUES (?, ?, ?)",
+            (rid, reservation.user_id, reservation.cancelled_at),
+        )
+        # 반복 No-show 예약 제한 판단(S-02)은 작업 5에서 이 트랜잭션 안에 추가한다.
+    elif outcome == TIMEOUT_AUTO_END:
+        updated = db.execute(
+            "UPDATE SeatUsages SET check_out_at = ?, end_type = 'AUTO' "
+            "WHERE reservation_id = ? AND check_out_at IS NULL",
+            (reservation.check_out_at, rid),
+        ).rowcount
+        if updated != 1:
+            raise RuntimeError(f"예약 {rid}의 자동 종료 조건이 맞지 않습니다.")
+
+
+def process_timeouts(db, now: datetime) -> dict[str, int]:
+    """정기 실행: 기한이 지난 미체크인 예약과 종료 시각이 지난 이용을 처리한다.
+
+    예약마다 별도 트랜잭션으로 최신 상태를 다시 확인한다. 이미 처리된 예약은 건너뛴다.
+    """
+    candidates = db.execute(
+        """
+        SELECT r.reservation_id
+        FROM Reservations r
+        LEFT JOIN SeatUsages u ON u.reservation_id = r.reservation_id
+        WHERE r.status = 'CONFIRMED'
+          AND (
+                (u.usage_id IS NULL AND r.start_at <= :expired_before)
+             OR (u.usage_id IS NOT NULL AND u.check_out_at IS NULL AND r.end_at <= :now)
+          )
+        ORDER BY r.reservation_id
+        """,
+        {"expired_before": clock.to_db(now - CHECK_IN_WINDOW), "now": clock.to_db(now)},
+    ).fetchall()
+
+    counts = {TIMEOUT_NO_SHOW: 0, TIMEOUT_AUTO_END: 0}
+    for (reservation_id,) in candidates:
+        with write_transaction(db):
+            reservation = _load(db, reservation_id)
+            outcome = reservation.handle_timeout(now) if reservation is not None else None
+            _save_timeout(db, reservation, outcome)
+        if outcome is not None:
+            counts[outcome] += 1
+    return counts
+
+
+# --- 사용자 요청: 직접 취소·체크인·체크아웃 ---------------------------------------
+
+
+def _handle_request(db, user_id, reservation_id, now, missing_message, action):
+    """본인 예약을 읽고, 시간 초과 처리를 먼저 저장한 뒤 요청을 처리한다 (D-06, R-51).
+
+    요청이 거부되어도 앞서 실행한 시간 초과 처리는 커밋한다. 거부 사유는 커밋 뒤에 알린다.
+    """
+    error = None
     with write_transaction(db):
         reservation = _load(db, reservation_id)
         # 다른 학생의 예약은 존재 여부도 알리지 않는다 (NFR-03).
         if reservation is None or reservation.user_id != user_id:
-            raise ReservationError(MSG_NO_RESERVATION)
+            raise ReservationError(missing_message)
+        outcome = reservation.handle_timeout(now)
+        _save_timeout(db, reservation, outcome)
+        try:
+            action(reservation, outcome)
+        except ReservationError as rejected:
+            error = rejected
+    if error is not None:
+        raise error
+    return reservation
+
+
+def cancel_reservation(db, user_id: str, reservation_id: int, now: datetime) -> Reservation:
+    """본인 예약만 직접 취소한다 (R-30~R-35, D-01, D-06). 상태 판단은 상태 객체가 한다."""
+
+    def action(reservation, outcome):
+        if outcome == TIMEOUT_NO_SHOW:
+            raise ReservationError(MSG_CHECK_IN_EXPIRED)
         reservation.cancel("USER_CANCEL", now)
         db.execute(
             "UPDATE Reservations SET status = ?, cancelled_at = ?, cancel_reason = ? "
             "WHERE reservation_id = ? AND status = 'CONFIRMED'",
             (reservation.status, reservation.cancelled_at, reservation.cancel_reason, reservation_id),
         )
-    return reservation
 
-
-# --- 체크인·체크아웃 (F-04, F-05, R-40~R-43, R-50, R-53) ------------------------
-
-def _load_own(db, user_id: str, reservation_id: int) -> Reservation:
-    reservation = _load(db, reservation_id)
-    # 다른 학생의 예약은 존재 여부도 알리지 않는다 (NFR-03).
-    if reservation is None or reservation.user_id != user_id:
-        raise ReservationError(MSG_NO_TARGET)
-    return reservation
+    return _handle_request(db, user_id, reservation_id, now, MSG_NO_RESERVATION, action)
 
 
 def check_in(db, user_id: str, reservation_id: int, now: datetime) -> Reservation:
-    """본인 예약을 체크인한다. 상태 확인과 기록 생성은 하나의 트랜잭션이다.
+    """본인 예약을 체크인한다 (R-40~R-43, D-06).
 
     SeatUsages.reservation_id의 UNIQUE 제약이 중복 이용 기록을 한 번 더 막는다.
     예약 제한 중이어도 기존 예약은 체크인할 수 있다 (R-43): 제한은 검사하지 않는다.
     """
-    with write_transaction(db):
-        reservation = _load_own(db, user_id, reservation_id)
+
+    def action(reservation, outcome):
+        if outcome == TIMEOUT_NO_SHOW:
+            raise ReservationError(MSG_CHECK_IN_EXPIRED)
         reservation.check_in(now)
         db.execute(
             "INSERT INTO SeatUsages (reservation_id, check_in_at) VALUES (?, ?)",
             (reservation_id, reservation.check_in_at),
         )
-    return reservation
+
+    return _handle_request(db, user_id, reservation_id, now, MSG_NO_TARGET, action)
 
 
 def check_out(db, user_id: str, reservation_id: int, now: datetime) -> Reservation:
-    """본인의 이용 중 예약을 수동 체크아웃한다 (MANUAL). 이미 종료된 기록은 바꾸지 않는다."""
-    with write_transaction(db):
-        reservation = _load_own(db, user_id, reservation_id)
+    """본인의 이용 중 예약을 체크아웃한다.
+
+    현재 < E 이면 MANUAL(R-50). 현재 ≥ E 이고 자동 종료 전이면 시간 초과 처리로
+    AUTO, check_out_at = E (R-51). 이미 종료된 이용은 바꾸지 않는다 (R-53).
+    결과는 반환된 예약의 end_type으로 구분한다.
+    """
+
+    def action(reservation, outcome):
+        if outcome == TIMEOUT_AUTO_END:
+            return
+        if outcome == TIMEOUT_NO_SHOW:
+            raise ReservationError(MSG_CHECK_IN_EXPIRED)
         reservation.check_out(now)
         updated = db.execute(
             "UPDATE SeatUsages SET check_out_at = ?, end_type = ? "
@@ -280,7 +378,8 @@ def check_out(db, user_id: str, reservation_id: int, now: datetime) -> Reservati
         ).rowcount
         if updated != 1:
             raise ReservationError(MSG_ALREADY_COMPLETED)
-    return reservation
+
+    return _handle_request(db, user_id, reservation_id, now, MSG_NO_TARGET, action)
 
 
 def list_user_reservations(db, user_id: str, now: datetime) -> list[dict]:
@@ -321,8 +420,14 @@ def list_user_reservations(db, user_id: str, now: datetime) -> list[dict]:
             checked_out = clock.from_db(row["check_out_at"])
             kind = "수동 체크아웃" if row["end_type"] == "MANUAL" else "자동 종료"
             item["detail"] = f"체크인 {checked_in:%H:%M:%S} · 종료 {checked_out:%H:%M:%S} ({kind})"
+        elif row["usage_id"] is not None and now >= end:
+            # R-54: 종료 시각이 지난 이용은 자동 종료 처리 전이라도 "이용 중"으로 표시하지 않는다.
+            item["status_label"] = "이용 시간 종료"
+            item["detail"] = (
+                f"체크인 {clock.from_db(row['check_in_at']):%H:%M:%S} · "
+                f"예약 종료 시각 {end:%H:%M:%S}에 자동 종료됩니다."
+            )
         elif row["usage_id"] is not None:
-            # 종료 시각이 지난 이용의 표시(R-54)와 자동 종료는 작업 4에서 처리한다.
             item["status_label"] = "이용 중"
             item["detail"] = f"체크인 {clock.from_db(row['check_in_at']):%H:%M:%S}"
             item["can_check_out"] = True

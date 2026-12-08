@@ -9,8 +9,6 @@ from app.reservation_state import (
     MSG_ALREADY_CANCELLED,
     MSG_ALREADY_CHECKED_IN,
     MSG_ALREADY_COMPLETED,
-    MSG_CHECK_IN_EXPIRED,
-    MSG_CHECK_OUT_AFTER_END,
     MSG_NOT_CHECKED_IN,
     ReservationError,
 )
@@ -190,27 +188,6 @@ def test_cancelled_reservation_cannot_check_in(client, login, fixed_clock, app):
     fixed_clock.set(at(f"{DAY} 10:01:00"))
     assert MSG_ALREADY_CANCELLED in post(client, rid, "check-in")
     assert usages(app, rid) == []
-
-
-def test_check_in_after_deadline_is_rejected_without_record(client, login, fixed_clock, app):
-    """14:15:00 체크인은 거부한다. 자동 취소·No-show(테스트 5 ⑤)는 작업 4에서 추가한다."""
-    rid = insert_reservation(app, "U-001", "A-01", "14:00", "16:00")
-    login("student1")
-    fixed_clock.set(at(f"{DAY} 14:15:00"))
-    assert MSG_CHECK_IN_EXPIRED in post(client, rid, "check-in")
-    assert usages(app, rid) == []
-
-
-def test_checkout_at_end_time_does_not_write_manual(client, login, fixed_clock, app):
-    """12:00:00 체크아웃은 MANUAL로 기록하지 않는다. AUTO 처리(테스트 6 ②)는 작업 4에서 추가한다."""
-    rid = insert_reservation(app, "U-001", "A-01", "10:00", "12:00")
-    login("student1")
-    fixed_clock.set(at(f"{DAY} 10:05:00"))
-    post(client, rid, "check-in")
-    fixed_clock.set(at(f"{DAY} 12:00:00"))
-    assert MSG_CHECK_OUT_AFTER_END in post(client, rid, "check-out")
-    [usage] = usages(app, rid)
-    assert usage["check_out_at"] is None and usage["end_type"] is None
 
 
 def test_cannot_check_in_or_out_others_reservation(client, login, fixed_clock, app):

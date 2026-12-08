@@ -149,5 +149,13 @@ def check_out_view(reservation_id):
         flash(MSG_SAVE_FAILED, "error")
     else:
         at = clock.from_db(reservation.check_out_at)
-        flash(f"체크아웃했습니다. 좌석 {reservation.seat_id} 이용을 종료했습니다. ({at:%H:%M:%S})", "success")
+        if reservation.end_type == "AUTO":
+            # R-51: 종료 시각이 지난 요청은 시간 초과 처리로 자동 종료한 결과를 안내한다.
+            flash(
+                f"예약 종료 시각이 지나 자동으로 이용을 종료했습니다. "
+                f"(좌석 {reservation.seat_id}, 종료 시각 {at:%H:%M:%S})",
+                "info",
+            )
+        else:
+            flash(f"체크아웃했습니다. 좌석 {reservation.seat_id} 이용을 종료했습니다. ({at:%H:%M:%S})", "success")
     return redirect(url_for("student.my_reservations"))

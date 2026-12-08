@@ -31,10 +31,11 @@ def create_app(test_config=None):
 
     os.makedirs(app.instance_path, exist_ok=True)
 
-    from . import admin, auth, clock, db, student
+    from . import admin, auth, clock, db, scheduler, student
 
     db.init_app(app)
     clock.init_app(app)
+    scheduler.init_app(app)
     app.register_blueprint(auth.bp)
     app.register_blueprint(student.bp)
     app.register_blueprint(admin.bp)

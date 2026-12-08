@@ -230,6 +230,7 @@ def test_cancel_boundary_and_states(client, login, fixed_clock, app):
 
 
 def test_cancel_after_deadline_is_rejected(client, login, fixed_clock, app):
+    """D-06: 기한이 지난 취소 요청은 거부한다. 시간 초과 처리(NO_SHOW)는 작업 4에서 함께 실행된다."""
     rid = insert_reservation(app, "U-001", "A-01", "14:00", "16:00")
     login("student1")
     fixed_clock.set(at("2026-12-15 14:15:00"))
@@ -237,7 +238,7 @@ def test_cancel_after_deadline_is_rejected(client, login, fixed_clock, app):
     assert "체크인 시간 만료" in html and "예약 취소" not in html
     response = client.post(f"/my/reservations/{rid}/cancel", follow_redirects=True)
     assert "체크인 가능 시간이 지났습니다." in response.get_data(as_text=True)
-    assert reservations(app, reservation_id=rid)[0]["status"] == "CONFIRMED"
+    assert reservations(app, reservation_id=rid)[0]["cancel_reason"] == "NO_SHOW"
 
 
 def test_student_cannot_cancel_others_reservation(client, login, fixed_clock, app):

@@ -3,8 +3,10 @@
 Reservation이 Context이고, 상태별 동작은 ReservationState 구현 클래스가 판단한다.
 상태 객체는 DB에 저장하지 않고 Reservations.status와 SeatUsages 기록으로 매번 구성한다.
 
-작업 2: 취소 동작. 작업 3: 체크인·체크아웃과 InUse·Completed 상태.
-시간 초과 처리(자동 취소·No-show·자동 종료)는 작업 4에서 handle_timeout으로 채운다.
+작업 2: 취소 동작. 작업 3: 체크인·체크아웃. 작업 4: 시간 초과 처리(handle_timeout).
+
+handle_timeout은 기한이 지났을 때만 상태를 바꾸고, 바꾼 결과를 TIMEOUT_NO_SHOW 또는
+TIMEOUT_AUTO_END로 돌려준다. 저장은 reservations 모듈이 같은 트랜잭션에서 한다.
 """
 
 from datetime import datetime, timedelta
@@ -19,8 +21,9 @@ MSG_IN_USE_CANCEL = "이용 중인 예약은 취소할 수 없습니다. 이용�
 MSG_CHECK_IN_EXPIRED = "체크인 가능 시간이 지났습니다."
 MSG_ALREADY_CHECKED_IN = "이미 체크인한 예약입니다. 현재 이용 중입니다."
 MSG_NOT_CHECKED_IN = "아직 이용이 시작되지 않았습니다. 먼저 체크인해 주세요."
-# 작업 4에서 시간 초과 처리(AUTO 종료, R-51)로 바꾼다. 그 전까지는 기록을 남기지 않고 거부한다.
-MSG_CHECK_OUT_AFTER_END = "예약 종료 시각이 지나 체크아웃할 수 없습니다."
+
+TIMEOUT_NO_SHOW = "NO_SHOW"
+TIMEOUT_AUTO_END = "AUTO_END"
 
 
 def check_in_too_early_message(reservation) -> str:
@@ -72,6 +75,9 @@ class Reservation:
     def check_out(self, now: datetime) -> None:
         self._state.check_out(self, now)
 
+    def handle_timeout(self, now: datetime) -> str | None:
+        return self._state.handle_timeout(self, now)
+
 
 class ReservationState:
     name = ""
@@ -85,8 +91,9 @@ class ReservationState:
     def check_out(self, reservation: Reservation, now: datetime) -> None:
         raise NotImplementedError
 
-    def handle_timeout(self, reservation: Reservation, now: datetime) -> None:
-        raise NotImplementedError("시간 초과 처리는 작업 4에서 구현한다.")
+    def handle_timeout(self, reservation: Reservation, now: datetime) -> str | None:
+        """기본: 처리할 것이 없다. Cancelled·Completed는 변경하지 않는다 (3.3)."""
+        return None
 
 
 class PendingCheckInState(ReservationState):
@@ -108,13 +115,24 @@ class PendingCheckInState(ReservationState):
         if now < reservation.start_at:
             raise ReservationError(check_in_too_early_message(reservation))
         if now >= reservation.check_in_deadline:
-            # 시간 초과 처리(R-41, D-06)는 작업 4에서 이 앞에 추가한다.
+            # 서비스가 시간 초과 처리를 먼저 하므로 보통은 여기까지 오지 않는다 (R-41, D-06).
             raise ReservationError(MSG_CHECK_IN_EXPIRED)
         reservation.check_in_at = to_db(now)
         reservation.set_state(IN_USE)
 
     def check_out(self, reservation, now):
         raise ReservationError(MSG_NOT_CHECKED_IN)
+
+    def handle_timeout(self, reservation, now):
+        # R-60, R-61: S + 15분에 도달한 미체크인 예약은 NO_SHOW로 자동 취소한다.
+        # 취소 시각과 No-show 발생 시각은 실제 처리 시각이 아니라 S + 15분이다.
+        if now < reservation.check_in_deadline:
+            return None
+        reservation.status = "CANCELLED"
+        reservation.cancelled_at = to_db(reservation.check_in_deadline)
+        reservation.cancel_reason = "NO_SHOW"
+        reservation.set_state(CANCELLED)
+        return TIMEOUT_NO_SHOW
 
 
 class InUseState(ReservationState):
@@ -130,10 +148,21 @@ class InUseState(ReservationState):
     def check_out(self, reservation, now):
         # R-50: 현재 < E 이면 MANUAL, check_out_at = 요청 시각
         if now >= reservation.end_at:
-            raise ReservationError(MSG_CHECK_OUT_AFTER_END)
+            # R-51: 종료 시각이 지났으면 MANUAL이 아니라 시간 초과 처리(AUTO)로 끝낸다.
+            self.handle_timeout(reservation, now)
+            return
         reservation.check_out_at = to_db(now)
         reservation.end_type = "MANUAL"
         reservation.set_state(COMPLETED)
+
+    def handle_timeout(self, reservation, now):
+        # R-51, R-52: 예약 종료 시각에 도달한 이용은 AUTO로 종료한다. check_out_at = E.
+        if now < reservation.end_at:
+            return None
+        reservation.check_out_at = to_db(reservation.end_at)
+        reservation.end_type = "AUTO"
+        reservation.set_state(COMPLETED)
+        return TIMEOUT_AUTO_END
 
 
 class CancelledState(ReservationState):
