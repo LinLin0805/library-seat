@@ -18,10 +18,24 @@
             <span class="badge" data-field="status">{{ item.status_label }}</span>
           </div>
           {% if item.detail %}<p class="hint">{{ item.detail }}</p>{% endif %}
-          {% if item.can_cancel %}
-            <form method="post" action="{{ url_for('student.cancel', reservation_id=item.reservation_id) }}">
-              <button type="submit">예약 취소</button>
-            </form>
+          {% if item.can_cancel or item.can_check_in or item.can_check_out %}
+            <div class="actions">
+              {% if item.can_check_in %}
+                <form method="post" action="{{ url_for('student.check_in_view', reservation_id=item.reservation_id) }}">
+                  <button type="submit">체크인</button>
+                </form>
+              {% endif %}
+              {% if item.can_check_out %}
+                <form method="post" action="{{ url_for('student.check_out_view', reservation_id=item.reservation_id) }}">
+                  <button type="submit">체크아웃</button>
+                </form>
+              {% endif %}
+              {% if item.can_cancel %}
+                <form method="post" action="{{ url_for('student.cancel', reservation_id=item.reservation_id) }}">
+                  <button type="submit" class="secondary">예약 취소</button>
+                </form>
+              {% endif %}
+            </div>
           {% endif %}
         </li>
       {% endfor %}

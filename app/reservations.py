@@ -1,4 +1,5 @@
-"""좌석 조회·예약·취소 처리 (02-spec F-01~F-03, 7장 R-10~R-15, R-20~R-22, R-30~R-35).
+"""좌석 조회·예약·취소·체크인·체크아웃 처리
+(02-spec F-01~F-05, 7장 R-10~R-15, R-20~R-22, R-30~R-35, R-40~R-43, R-50, R-53).
 
 시간 구간은 [시작, 종료)로 판단한다 (R-01).
 거부 사유는 정해진 순서로 검사해 처음 걸린 사유 하나만 안내한다:
@@ -12,7 +13,12 @@ from datetime import date, datetime, time, timedelta
 
 from . import clock
 from .db import SEAT_LAYOUT, write_transaction
-from .reservation_state import CHECK_IN_WINDOW, Reservation, ReservationError
+from .reservation_state import (
+    CHECK_IN_WINDOW,
+    MSG_ALREADY_COMPLETED,
+    Reservation,
+    ReservationError,
+)
 
 OPEN_TIME = time(8, 0)
 CLOSE_TIME = time(22, 0)
@@ -31,6 +37,7 @@ MSG_SEAT_TAKEN = "선택한 좌석은 해당 시간대에 이미 예약되어 �
 MSG_USER_OVERLAP = "같은 시간대에 이미 예약한 좌석이 있습니다."
 MSG_NO_SEAT = "존재하지 않는 좌석입니다."
 MSG_NO_RESERVATION = "취소할 예약이 없습니다."
+MSG_NO_TARGET = "처리할 예약이 없습니다."
 
 SEAT_AVAILABLE = "예약 가능"
 SEAT_RESERVED = "예약 중"
@@ -235,6 +242,47 @@ def cancel_reservation(db, user_id: str, reservation_id: int, now: datetime) -> 
     return reservation
 
 
+# --- 체크인·체크아웃 (F-04, F-05, R-40~R-43, R-50, R-53) ------------------------
+
+def _load_own(db, user_id: str, reservation_id: int) -> Reservation:
+    reservation = _load(db, reservation_id)
+    # 다른 학생의 예약은 존재 여부도 알리지 않는다 (NFR-03).
+    if reservation is None or reservation.user_id != user_id:
+        raise ReservationError(MSG_NO_TARGET)
+    return reservation
+
+
+def check_in(db, user_id: str, reservation_id: int, now: datetime) -> Reservation:
+    """본인 예약을 체크인한다. 상태 확인과 기록 생성은 하나의 트랜잭션이다.
+
+    SeatUsages.reservation_id의 UNIQUE 제약이 중복 이용 기록을 한 번 더 막는다.
+    예약 제한 중이어도 기존 예약은 체크인할 수 있다 (R-43): 제한은 검사하지 않는다.
+    """
+    with write_transaction(db):
+        reservation = _load_own(db, user_id, reservation_id)
+        reservation.check_in(now)
+        db.execute(
+            "INSERT INTO SeatUsages (reservation_id, check_in_at) VALUES (?, ?)",
+            (reservation_id, reservation.check_in_at),
+        )
+    return reservation
+
+
+def check_out(db, user_id: str, reservation_id: int, now: datetime) -> Reservation:
+    """본인의 이용 중 예약을 수동 체크아웃한다 (MANUAL). 이미 종료된 기록은 바꾸지 않는다."""
+    with write_transaction(db):
+        reservation = _load_own(db, user_id, reservation_id)
+        reservation.check_out(now)
+        updated = db.execute(
+            "UPDATE SeatUsages SET check_out_at = ?, end_type = ? "
+            "WHERE reservation_id = ? AND check_out_at IS NULL",
+            (reservation.check_out_at, reservation.end_type, reservation_id),
+        ).rowcount
+        if updated != 1:
+            raise ReservationError(MSG_ALREADY_COMPLETED)
+    return reservation
+
+
 def list_user_reservations(db, user_id: str, now: datetime) -> list[dict]:
     """UI-03 본인 예약 목록과 항목별 표시 상태."""
     rows = db.execute(
@@ -257,6 +305,8 @@ def list_user_reservations(db, user_id: str, now: datetime) -> list[dict]:
             "time_label": f"{start:%Y-%m-%d %H:%M}~{end:%H:%M}",
             "detail": "",
             "can_cancel": False,
+            "can_check_in": False,
+            "can_check_out": False,
         }
         if row["status"] == "CANCELLED":
             item["status_label"] = "취소됨"
@@ -267,13 +317,20 @@ def list_user_reservations(db, user_id: str, now: datetime) -> list[dict]:
             )
         elif row["usage_id"] is not None and row["check_out_at"] is not None:
             item["status_label"] = "이용 완료"
-            item["detail"] = "수동 체크아웃" if row["end_type"] == "MANUAL" else "자동 종료"
+            checked_in = clock.from_db(row["check_in_at"])
+            checked_out = clock.from_db(row["check_out_at"])
+            kind = "수동 체크아웃" if row["end_type"] == "MANUAL" else "자동 종료"
+            item["detail"] = f"체크인 {checked_in:%H:%M:%S} · 종료 {checked_out:%H:%M:%S} ({kind})"
         elif row["usage_id"] is not None:
+            # 종료 시각이 지난 이용의 표시(R-54)와 자동 종료는 작업 4에서 처리한다.
             item["status_label"] = "이용 중"
+            item["detail"] = f"체크인 {clock.from_db(row['check_in_at']):%H:%M:%S}"
+            item["can_check_out"] = True
         elif now < start + CHECK_IN_WINDOW:
             item["status_label"] = "체크인 전"
             item["detail"] = "예약 시작 시각부터 15분 이내에 체크인할 수 있습니다."
             item["can_cancel"] = True
+            item["can_check_in"] = True
         else:
             item["status_label"] = "체크인 시간 만료"
         items.append(item)

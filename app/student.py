@@ -12,6 +12,8 @@ from .reservations import (
     CLOSE_TIME,
     OPEN_TIME,
     cancel_reservation,
+    check_in,
+    check_out,
     create_reservation,
     list_user_reservations,
     parse_slot,
@@ -118,4 +120,34 @@ def cancel(reservation_id):
         flash(MSG_SAVE_FAILED, "error")
     else:
         flash("예약을 취소했습니다.", "success")
+    return redirect(url_for("student.my_reservations"))
+
+
+@bp.post("/my/reservations/<int:reservation_id>/check-in")
+@role_required("USER")
+def check_in_view(reservation_id):
+    try:
+        reservation = check_in(get_db(), g.user["user_id"], reservation_id, clock.now())
+    except ReservationError as error:
+        flash(str(error), "error")
+    except sqlite3.Error:
+        flash(MSG_SAVE_FAILED, "error")
+    else:
+        at = clock.from_db(reservation.check_in_at)
+        flash(f"체크인했습니다. 좌석 {reservation.seat_id} 이용을 시작합니다. ({at:%H:%M:%S})", "success")
+    return redirect(url_for("student.my_reservations"))
+
+
+@bp.post("/my/reservations/<int:reservation_id>/check-out")
+@role_required("USER")
+def check_out_view(reservation_id):
+    try:
+        reservation = check_out(get_db(), g.user["user_id"], reservation_id, clock.now())
+    except ReservationError as error:
+        flash(str(error), "error")
+    except sqlite3.Error:
+        flash(MSG_SAVE_FAILED, "error")
+    else:
+        at = clock.from_db(reservation.check_out_at)
+        flash(f"체크아웃했습니다. 좌석 {reservation.seat_id} 이용을 종료했습니다. ({at:%H:%M:%S})", "success")
     return redirect(url_for("student.my_reservations"))

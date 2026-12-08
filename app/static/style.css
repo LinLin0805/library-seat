@@ -102,3 +102,6 @@ h2 { font-size: 1.05rem; margin-top: 24px; }
 .reservation { border: 1px solid #c5cad3; border-radius: 8px; padding: 12px 16px; }
 .reservation-head { display: flex; gap: 16px; align-items: center; }
 .badge { margin-left: auto; padding: 2px 10px; border: 1px solid #888; border-radius: 4px; font-size: 0.9rem; }
+.actions { display: flex; gap: 8px; margin-top: 8px; }
+.actions button { padding: 6px 16px; font-size: 1rem; }
+.actions button.secondary { background: #fff; }
