@@ -4,7 +4,7 @@ import sqlite3
 
 from flask import Blueprint, flash, g, redirect, render_template, request, url_for
 
-from . import clock
+from . import clock, restrictions
 from .auth import role_required
 from .db import get_db
 from .reservation_state import ReservationError
@@ -107,6 +107,23 @@ def my_reservations():
     except sqlite3.Error:
         load_error = "예약 내역을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요."
     return render_template("student/my_reservations.html", items=items, load_error=load_error)
+
+
+@bp.route("/my/restriction")
+@role_required("USER")
+def my_restriction():
+    """UI-04: 본인의 예약 제한 여부와 종료 시각 (F-06). 조회 실패를 '제한 없음'으로 표시하지 않는다."""
+    load_error = None
+    restriction = None
+    try:
+        row = restrictions.active_restriction(get_db(), g.user["user_id"], clock.now())
+        if row is not None:
+            restriction = {"end_text": restrictions.restriction_end_text(row)}
+    except sqlite3.Error:
+        load_error = "예약 제한 상태를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요."
+    return render_template(
+        "student/restriction.html", restriction=restriction, load_error=load_error
+    )
 
 
 @bp.post("/my/reservations/<int:reservation_id>/cancel")

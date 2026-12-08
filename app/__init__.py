@@ -23,6 +23,9 @@ def create_app(test_config=None):
         app.config.from_pyfile("config.py", silent=True)
         if os.environ.get("SECRET_KEY"):
             app.config["SECRET_KEY"] = os.environ["SECRET_KEY"]
+        # 브라우저 확인용 별도 DB를 쓸 때만 지정한다 (예: instance/demo.sqlite).
+        if os.environ.get("LIBRARY_DATABASE"):
+            app.config["DATABASE"] = os.path.abspath(os.environ["LIBRARY_DATABASE"])
     else:
         app.config.from_mapping(test_config)
 
@@ -31,9 +34,10 @@ def create_app(test_config=None):
 
     os.makedirs(app.instance_path, exist_ok=True)
 
-    from . import admin, auth, clock, db, scheduler, student
+    from . import admin, auth, clock, db, demo, scheduler, student
 
     db.init_app(app)
+    demo.init_app(app)
     clock.init_app(app)
     scheduler.init_app(app)
     app.register_blueprint(auth.bp)

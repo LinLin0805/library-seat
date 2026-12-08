@@ -4,14 +4,13 @@
 시간 구간은 [시작, 종료)로 판단한다 (R-01).
 거부 사유는 정해진 순서로 검사해 처음 걸린 사유 하나만 안내한다:
 입력 형식 → 10분 단위 → 시작 < 종료 → 20분·4시간 → 운영 시간 → 현재 시각 이후
-→ 같은 좌석 중복 → 본인 예약 중복.
-예약 제한(R-16)은 작업 5에서 추가한다.
+→ 예약 제한(R-16) → 좌석 존재·같은 좌석 중복 → 본인 예약 중복.
 """
 
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 
-from . import clock
+from . import clock, restrictions
 from .db import SEAT_LAYOUT, write_transaction
 from .reservation_state import (
     CHECK_IN_WINDOW,
@@ -41,6 +40,14 @@ MSG_USER_OVERLAP = "같은 시간대에 이미 예약한 좌석이 있습니다.
 MSG_NO_SEAT = "존재하지 않는 좌석입니다."
 MSG_NO_RESERVATION = "취소할 예약이 없습니다."
 MSG_NO_TARGET = "처리할 예약이 없습니다."
+MSG_RESTRICTED_PREFIX = "반복 No-show로 예약이 제한되어 있습니다."
+
+
+def restriction_message(row) -> str:
+    return (
+        f"{MSG_RESTRICTED_PREFIX} 제한 종료 시각({restrictions.restriction_end_text(row)})"
+        "까지 신규 예약을 할 수 없습니다."
+    )
 
 SEAT_AVAILABLE = "예약 가능"
 SEAT_RESERVED = "예약 중"
@@ -203,6 +210,10 @@ def create_reservation(db, user_id: str, seat_id: str, slot: TimeSlot, now: date
     if slot.start <= now:
         raise ReservationError(MSG_NOT_FUTURE)
     with write_transaction(db):
+        # R-16: 제한 중이면 신규 예약만 거부하고 종료 시각을 안내한다. 기존 예약 이용은 막지 않는다.
+        restriction = restrictions.active_restriction(db, user_id, now)
+        if restriction is not None:
+            raise ReservationError(restriction_message(restriction))
         if db.execute("SELECT 1 FROM Seats WHERE seat_id = ?", (seat_id,)).fetchone() is None:
             raise ReservationError(MSG_NO_SEAT)
         if _seat_taken(db, seat_id, slot, now):
@@ -251,11 +262,12 @@ def _save_timeout(db, reservation: Reservation, outcome: str | None) -> None:
         if updated != 1:
             raise RuntimeError(f"예약 {rid}의 자동 취소 조건이 맞지 않습니다.")
         # R-61, R-63: occurred_at = S + 15분, user_id = 예약의 user_id
-        db.execute(
+        no_show_id = db.execute(
             "INSERT INTO NoShowRecords (reservation_id, user_id, occurred_at) VALUES (?, ?, ?)",
             (rid, reservation.user_id, reservation.cancelled_at),
-        )
-        # 반복 No-show 예약 제한 판단(S-02)은 작업 5에서 이 트랜잭션 안에 추가한다.
+        ).lastrowid
+        # S-02: 반복 No-show 예약 제한 판단도 같은 트랜잭션에서 한다.
+        restrictions.apply_after_no_show(db, no_show_id)
     elif outcome == TIMEOUT_AUTO_END:
         updated = db.execute(
             "UPDATE SeatUsages SET check_out_at = ?, end_type = 'AUTO' "
@@ -281,10 +293,12 @@ def process_timeouts(db, now: datetime) -> dict[str, int]:
                 (u.usage_id IS NULL AND r.start_at <= :expired_before)
              OR (u.usage_id IS NOT NULL AND u.check_out_at IS NULL AND r.end_at <= :now)
           )
-        ORDER BY r.reservation_id
+        ORDER BY r.start_at, r.reservation_id
         """,
         {"expired_before": clock.to_db(now - CHECK_IN_WINDOW), "now": clock.to_db(now)},
     ).fetchall()
+    # 시작 시각 순서로 처리해 학생별 No-show가 occurred_at 순서대로 저장되게 한다.
+    # 그래야 "2 → 3이 되는 순간"(R-71)을 기록마다 정확히 판단할 수 있다.
 
     counts = {TIMEOUT_NO_SHOW: 0, TIMEOUT_AUTO_END: 0}
     for (reservation_id,) in candidates:
@@ -300,6 +314,28 @@ def process_timeouts(db, now: datetime) -> dict[str, int]:
 # --- 사용자 요청: 직접 취소·체크인·체크아웃 ---------------------------------------
 
 
+def _process_earlier_no_shows(db, reservation: Reservation, now: datetime) -> None:
+    """요청 대상보다 먼저 시작한 같은 학생의 기한 지난 미체크인 예약을 시작 순서대로 처리한다."""
+    rows = db.execute(
+        """
+        SELECT r.reservation_id
+        FROM Reservations r
+        LEFT JOIN SeatUsages u ON u.reservation_id = r.reservation_id
+        WHERE r.user_id = :user_id AND r.status = 'CONFIRMED' AND u.usage_id IS NULL
+          AND r.start_at <= :expired_before AND r.start_at < :target_start
+        ORDER BY r.start_at, r.reservation_id
+        """,
+        {
+            "user_id": reservation.user_id,
+            "expired_before": clock.to_db(now - CHECK_IN_WINDOW),
+            "target_start": clock.to_db(reservation.start_at),
+        },
+    ).fetchall()
+    for (earlier_id,) in rows:
+        earlier = _load(db, earlier_id)
+        _save_timeout(db, earlier, earlier.handle_timeout(now))
+
+
 def _handle_request(db, user_id, reservation_id, now, missing_message, action):
     """본인 예약을 읽고, 시간 초과 처리를 먼저 저장한 뒤 요청을 처리한다 (D-06, R-51).
 
@@ -311,6 +347,9 @@ def _handle_request(db, user_id, reservation_id, now, missing_message, action):
         # 다른 학생의 예약은 존재 여부도 알리지 않는다 (NFR-03).
         if reservation is None or reservation.user_id != user_id:
             raise ReservationError(missing_message)
+        # 같은 학생의 더 이른 미처리 No-show가 있으면 먼저 처리한다 (occurred_at 순서 유지, R-71).
+        _process_earlier_no_shows(db, reservation, now)
+        reservation = _load(db, reservation_id)
         outcome = reservation.handle_timeout(now)
         _save_timeout(db, reservation, outcome)
         try:
