@@ -11,7 +11,7 @@
   {% else %}
     <ul class="reservation-list">
       {% for item in items %}
-        <li class="reservation" data-reservation="{{ item.reservation_id }}">
+        <li class="reservation" data-reservation="{{ item.reservation_id }}" data-status="{{ item.status_label }}">
           <div class="reservation-head">
             <strong>좌석 {{ item.seat_id }}</strong>
             <span>{{ item.time_label }}</span>
@@ -27,7 +27,7 @@
               {% endif %}
               {% if item.can_check_out %}
                 <form method="post" action="{{ url_for('student.check_out_view', reservation_id=item.reservation_id) }}">
-                  <button type="submit">체크아웃</button>
+                  <button type="submit" class="complete">체크아웃</button>
                 </form>
               {% endif %}
               {% if item.can_cancel %}

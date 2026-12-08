@@ -1,7 +1,9 @@
 {% extends "base.html" %}
 {% block title %}관리자 No-show 및 예약 제한 현황{% endblock %}
 {% block content %}
-{% set active = 'UI-07' %}{% include "admin/_nav.html" %}
+{% set active = 'UI-07' %}
+<div class="admin-layout">
+{% include "admin/_nav.html" %}
 <section class="card" data-screen="UI-07">
   <h1>UI-07 관리자 No-show 및 예약 제한 현황</h1>
   {% if load_error %}
@@ -13,27 +15,30 @@
     {% if not data.users %}
       <p class="notice" data-result="no-users">조회 결과가 없습니다. 등록된 학생이 없습니다.</p>
     {% else %}
+      <div class="table-scroll" tabindex="0" role="region" aria-label="이용자별 No-show 이력과 제한 적용 여부">
       <table class="data" data-table="users">
         <thead><tr><th>이용자</th><th>No-show 전체</th><th>최근 30일</th><th>최근 발생 시각</th><th>예약 제한</th></tr></thead>
         <tbody>
           {% for u in data.users %}
-            <tr data-user="{{ u.user_id }}">
+            <tr data-user="{{ u.user_id }}" data-restricted="{{ 'yes' if u.restricted else 'no' }}">
               <td>{{ u.user_id }}</td>
               <td data-field="total">{{ u.no_show_total }}</td>
               <td data-field="recent">{{ u.no_show_recent_30d }}</td>
               <td>{{ u.latest_occurred_at or '-' }}</td>
-              <td data-field="restricted">{% if u.restricted %}적용 중 (종료 {{ u.restriction_end_at }}){% else %}없음{% endif %}</td>
+              <td data-field="restricted"><span class="cell-status">{% if u.restricted %}적용 중 (종료 {{ u.restriction_end_at }}){% else %}없음{% endif %}</span></td>
             </tr>
           {% endfor %}
         </tbody>
       </table>
+      </div>
     {% endif %}
 
     <h2>② No-show 발생 기록</h2>
     {% if not data.no_shows %}
       <p class="notice" data-result="no-no-shows">조회 결과가 없습니다. No-show 기록이 없습니다.</p>
     {% else %}
-      <table class="data" data-table="no-shows">
+      <div class="table-scroll" tabindex="0" role="region" aria-label="No-show 발생 기록">
+      <table class="data wide" data-table="no-shows">
         <thead><tr><th>No-show ID</th><th>이용자</th><th>예약 ID</th><th>좌석</th><th>예약 시간</th><th>발생 시각</th></tr></thead>
         <tbody>
           {% for n in data.no_shows %}
@@ -44,25 +49,29 @@
           {% endfor %}
         </tbody>
       </table>
+      </div>
     {% endif %}
 
     <h2>③ 예약 제한 현황</h2>
     {% if not data.restrictions %}
       <p class="notice" data-result="no-restrictions">조회 결과가 없습니다. 예약 제한 기록이 없습니다.</p>
     {% else %}
-      <table class="data" data-table="restrictions">
+      <div class="table-scroll" tabindex="0" role="region" aria-label="예약 제한 현황">
+      <table class="data wide" data-table="restrictions">
         <thead><tr><th>제한 ID</th><th>이용자</th><th>상태</th><th>시작 시각</th><th>종료 시각</th><th>기준 No-show ID</th></tr></thead>
         <tbody>
           {% for r in data.restrictions %}
-            <tr data-restriction="{{ r.restriction_id }}" data-user="{{ r.user_id }}">
+            <tr data-restriction="{{ r.restriction_id }}" data-user="{{ r.user_id }}" data-state="{{ r.state }}">
               <td>{{ r.restriction_id }}</td><td>{{ r.user_id }}</td>
-              <td data-field="state">{{ r.state }}</td>
+              <td data-field="state"><span class="cell-status">{{ r.state }}</span></td>
               <td>{{ r.start_at }}</td><td>{{ r.end_at }}</td><td>{{ r.trigger_no_show_id }}</td>
             </tr>
           {% endfor %}
         </tbody>
       </table>
+      </div>
     {% endif %}
   {% endif %}
 </section>
+</div>
 {% endblock %}

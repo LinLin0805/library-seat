@@ -64,9 +64,10 @@
     <h2>③ 선택한 좌석 및 예약 정보</h2>
     {% if selected %}
       <div class="detail" data-selected="{{ selected.seat_id }}">
-        <p><strong>선택 좌석: {{ selected.seat_id }}</strong> | 현재 이용 상태: <span data-field="current-status">{{ selected.current_status }}</span></p>
+        <p><strong>선택 좌석: {{ selected.seat_id }}</strong> | 현재 이용 상태: <span class="status" data-status="{{ selected.current_status }}"><span data-field="current-status">{{ selected.current_status }}</span></span></p>
         <p>선택 시간대: {{ slot.label }}</p>
-        <p>선택 시간대 예약 가능 여부: <span data-field="slot-available">{{ '예약 가능' if selected.available else '예약 불가' }}</span></p>
+        {% set slot_text = '예약 가능' if selected.available else '예약 불가' %}
+        <p>선택 시간대 예약 가능 여부: <span class="status" data-status="{{ slot_text }}"><span data-field="slot-available">{{ slot_text }}</span></span></p>
         {% if selected.available %}
           <form method="post" action="{{ url_for('student.reserve') }}">
             <input type="hidden" name="seat_id" value="{{ selected.seat_id }}">

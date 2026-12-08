@@ -1,6 +1,8 @@
-<nav class="menu">
-  <a href="{{ url_for('admin.seats') }}" class="{{ 'active' if active == 'UI-05' }}">좌석 현황</a>
-  <a href="{{ url_for('admin.records') }}" class="{{ 'active' if active == 'UI-06' }}">예약 및 이용 기록</a>
-  <a href="{{ url_for('admin.no_shows') }}" class="{{ 'active' if active == 'UI-07' }}">No-show 및 예약 제한 현황</a>
-</nav>
-<p class="hint">관리자 화면은 조회 전용입니다. 기록을 수정하거나 삭제할 수 없습니다.</p>
+<aside class="admin-side">
+  <nav class="side-menu">
+    <a href="{{ url_for('admin.seats') }}" class="{{ 'active' if active == 'UI-05' }}" {% if active == 'UI-05' %}aria-current="page"{% endif %}>좌석 현황</a>
+    <a href="{{ url_for('admin.records') }}" class="{{ 'active' if active == 'UI-06' }}" {% if active == 'UI-06' %}aria-current="page"{% endif %}>예약 및 이용 기록</a>
+    <a href="{{ url_for('admin.no_shows') }}" class="{{ 'active' if active == 'UI-07' }}" {% if active == 'UI-07' %}aria-current="page"{% endif %}>No-show 및 예약 제한 현황</a>
+  </nav>
+  <p class="hint">관리자 화면은 조회 전용입니다. 기록을 수정하거나 삭제할 수 없습니다.</p>
+</aside>

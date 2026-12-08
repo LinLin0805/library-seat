@@ -1,7 +1,9 @@
 {% extends "base.html" %}
 {% block title %}관리자 예약 및 이용 기록{% endblock %}
 {% block content %}
-{% set active = 'UI-06' %}{% include "admin/_nav.html" %}
+{% set active = 'UI-06' %}
+<div class="admin-layout">
+{% include "admin/_nav.html" %}
 <section class="card" data-screen="UI-06">
   <h1>UI-06 관리자 예약 및 이용 기록</h1>
   {% if load_error %}
@@ -9,7 +11,8 @@
   {% elif not items %}
     <p class="notice" data-result="empty">조회 결과가 없습니다. 예약·이용 기록이 없습니다.</p>
   {% else %}
-    <table class="data" data-table="records">
+    <div class="table-scroll" tabindex="0" role="region" aria-label="예약 및 이용 기록">
+    <table class="data wide" data-table="records">
       <thead>
         <tr>
           <th>예약 ID</th><th>이용자</th><th>좌석</th><th>예약 시간</th><th>처리 상태</th>
@@ -18,12 +21,12 @@
       </thead>
       <tbody>
         {% for r in items %}
-          <tr data-reservation="{{ r.reservation_id }}" data-user="{{ r.user_id }}">
+          <tr data-reservation="{{ r.reservation_id }}" data-user="{{ r.user_id }}" data-status="{{ r.status }}"{% if r.cancel %} data-cancel="{{ r.cancel.code }}"{% endif %}>
             <td>{{ r.reservation_id }}</td>
             <td>{{ r.user_id }}</td>
             <td>{{ r.seat_id }}</td>
             <td>{{ r.time }}</td>
-            <td data-field="status">{{ r.status }}</td>
+            <td data-field="status"><span class="cell-status">{{ r.status }}</span></td>
             <td data-field="cancel">{% if r.cancel %}{{ r.cancel.type }} · {{ r.cancel.at }}{% else %}-{% endif %}</td>
             <td data-field="check-in">{{ r.check_in_at or '-' }}</td>
             <td data-field="end">{% if r.end %}{{ r.end.type }} · {{ r.end.at }}{% else %}-{% endif %}</td>
@@ -31,6 +34,8 @@
         {% endfor %}
       </tbody>
     </table>
+    </div>
   {% endif %}
 </section>
+</div>
 {% endblock %}

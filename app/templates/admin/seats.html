@@ -1,7 +1,9 @@
 {% extends "base.html" %}
 {% block title %}관리자 좌석 현황{% endblock %}
 {% block content %}
-{% set active = 'UI-05' %}{% include "admin/_nav.html" %}
+{% set active = 'UI-05' %}
+<div class="admin-layout">
+{% include "admin/_nav.html" %}
 <section class="card" data-screen="UI-05">
   <h1>UI-05 관리자 좌석 현황</h1>
 
@@ -11,14 +13,16 @@
     <p class="notice" data-result="no-seats">조회 결과가 없습니다. 등록된 좌석이 없습니다.</p>
   {% else %}
     <h2>① 현재 좌석 상태 <span class="hint">(기준 시각 {{ data.now }})</span></h2>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="현재 좌석 상태">
     <table class="data" data-table="current">
       <thead><tr><th>좌석</th><th>현재 상태</th></tr></thead>
       <tbody>
         {% for seat in data.current %}
-          <tr data-seat="{{ seat.seat_id }}"><td>{{ seat.seat_id }}</td><td data-field="current-status">{{ seat.status }}</td></tr>
+          <tr data-seat="{{ seat.seat_id }}"><td>{{ seat.seat_id }}</td><td data-field="current-status" data-status="{{ seat.status }}"><span>{{ seat.status }}</span></td></tr>
         {% endfor %}
       </tbody>
     </table>
+    </div>
   {% endif %}
 
   <h2>② 선택 시간대의 예약 현황</h2>
@@ -45,13 +49,14 @@
   {% elif not slot %}
     <p class="notice" data-result="guide">날짜와 시작·종료 시각을 선택하고 조회해 주세요.</p>
   {% elif data and data.slot %}
+    <div class="table-scroll" tabindex="0" role="region" aria-label="선택 시간대의 예약 현황">
     <table class="data" data-table="slot">
       <thead><tr><th>좌석</th><th>{{ data.slot.label }}</th><th>겹치는 예약 (이용자 · 시간 · 처리 상태)</th></tr></thead>
       <tbody>
         {% for seat in data.slot.seats %}
           <tr data-seat="{{ seat.seat_id }}">
             <td>{{ seat.seat_id }}</td>
-            <td data-field="slot-available">{{ seat.label }}</td>
+            <td data-field="slot-available" data-status="{{ seat.label }}"><span>{{ seat.label }}</span></td>
             <td>
               {% for r in seat.reservations %}
                 <div data-reservation="{{ r.reservation_id }}">#{{ r.reservation_id }} {{ r.user_id }} · {{ r.time }} · {{ r.status }}</div>
@@ -61,6 +66,8 @@
         {% endfor %}
       </tbody>
     </table>
+    </div>
   {% endif %}
 </section>
+</div>
 {% endblock %}

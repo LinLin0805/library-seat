@@ -6,7 +6,7 @@
   <title>{% block title %}{% endblock %} · 도서관 좌석 예약</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
-<body>
+<body class="{{ 'role-admin' if g.user and g.user['role'] == 'ADMIN' else 'role-student' }}">
   <header class="site-header">
     <span class="site-title">대학교 도서관 좌석 예약 및 이용 관리 시스템</span>
     {% if g.user %}

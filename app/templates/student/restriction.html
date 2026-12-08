@@ -7,13 +7,13 @@
   {% if load_error %}
     <p class="notice error" data-result="load-error">{{ load_error }}</p>
   {% elif restriction %}
-    <p class="notice error" data-result="restricted">
+    <p class="restriction-card restricted" data-result="restricted">
       <strong data-field="restriction-status">예약 제한 중</strong><br>
       제한 종료 시각: <span data-field="restriction-end">{{ restriction.end_text }}</span><br>
       제한 종료 시각까지 새 예약은 거부됩니다. 이미 있는 예약의 체크인·체크아웃과 좌석 조회는 할 수 있습니다.
     </p>
   {% else %}
-    <p class="notice" data-result="not-restricted" data-field="restriction-status">현재 적용 중인 예약 제한이 없습니다.</p>
+    <p class="restriction-card free" data-result="not-restricted" data-field="restriction-status">현재 적용 중인 예약 제한이 없습니다.</p>
   {% endif %}
   <p class="hint">최근 30일 안에 No-show(미체크인 자동 취소)가 3회가 되면, 세 번째 No-show 발생 시각부터 7일간 새 예약이 제한됩니다.</p>
 </section>

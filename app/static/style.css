@@ -1,111 +1,377 @@
+/* 도서관 좌석 예약 — 크림톤·파스텔 리스킨
+   기본: 배경 #F7F2E4, 카드 #FFFCF4, 주 버튼 #2E3A2C, 본문 #1F1C17
+   파스텔은 상태와 안내 구분에만 쓴다. 외부 폰트는 내려받지 않는다(설치된 글꼴만 사용). */
+
+:root {
+  --bg: #F7F2E4;
+  --card: #FFFCF4;
+  --card-sub: #F1EAD6;
+  --line: #E8E0CC;
+  --text: #1F1C17;
+  --text-sub: #6B6355;
+  --primary: #2E3A2C;
+  --on-primary: #FFFCF4;
+
+  --sage: #DCE6C0;       /* 예약 가능 · 이용 완료 · 성공 */
+  --sage-line: #3E5A2A;
+  --yellow: #F5DE7A;     /* 예약 중 · 체크인 전 · 안내 */
+  --blue: #BFD3EE;       /* 이용 중 · 선택됨 */
+  --pink: #F2BCD6;       /* 제한 · 만료 */
+  --pink-soft: #F8E1EC;
+  --beige: #E4DDCD;      /* 예약 불가 · 취소됨 */
+  --error-bg: #F8D9D3;
+  --error-text: #8A2A1E;
+
+  --radius-card: 20px;
+  --radius-item: 14px;
+  --radius-pill: 999px;
+  --font-sans: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  --font-serif: "Noto Serif KR", "Batang", "AppleMyungjo", serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
 body {
   margin: 0;
-  font-family: system-ui, "Malgun Gothic", sans-serif;
-  background: #f5f6f8;
-  color: #222;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  background: var(--bg);
+  color: var(--text);
+  overflow-wrap: anywhere;
 }
+
+a { color: var(--primary); }
+
+/* 키보드 포커스: 모든 조작 요소에서 보이게 한다 */
+:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+button:focus-visible,
+.seat:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 2px var(--card);
+}
+
+/* --- 공통 머리글 ----------------------------------------------------------- */
 
 .site-header {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  padding: 12px 24px;
-  background: #2f3b52;
-  color: #fff;
+  gap: 8px 16px;
+  padding: 14px 24px;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
 }
 
-.site-title { font-weight: 600; }
-.user-info { display: flex; gap: 8px; align-items: center; }
+.site-title { font-family: var(--font-serif); font-weight: 700; font-size: 1.05rem; line-height: 1.3; }
+.user-info { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; color: var(--text-sub); font-size: 0.9rem; }
 form.inline { display: inline; }
 
 main { max-width: 960px; margin: 24px auto; padding: 0 16px; }
+.role-admin main { max-width: 1200px; }
+
+/* --- 카드와 제목 ----------------------------------------------------------- */
 
 .card {
-  background: #fff;
-  border: 1px solid #d9dce1;
-  border-radius: 8px;
+  background: var(--card);
+  border-radius: var(--radius-card);
   padding: 24px;
+  box-shadow: 0 1px 2px rgba(60, 50, 30, 0.06);
+  min-width: 0;
 }
 
-.login { max-width: 360px; margin: 48px auto; }
-.login form { display: flex; flex-direction: column; gap: 8px; }
-.login input { padding: 8px; font-size: 1rem; }
-.login button { margin-top: 8px; padding: 10px; font-size: 1rem; }
+h1 {
+  font-family: var(--font-serif);
+  font-size: 1.75rem;
+  line-height: 1.25;
+  font-weight: 700;
+  margin: 0 0 8px;
+}
+h2 { font-size: 1.125rem; font-weight: 600; margin: 28px 0 12px; }
+
+.hint { color: var(--text-sub); font-size: 0.87rem; }
+.placeholder { color: var(--text-sub); }
+
+/* --- 버튼과 입력 ----------------------------------------------------------- */
+
+button {
+  font: inherit;
+  font-weight: 600;
+  min-height: 44px;
+  padding: 8px 20px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--primary);
+  color: var(--on-primary);
+  cursor: pointer;
+}
+button:hover { filter: brightness(1.15); }
+button.secondary,
+.site-header button {
+  background: var(--card-sub);
+  color: var(--text);
+}
+.site-header button { min-height: 36px; padding: 4px 16px; font-size: 0.9rem; }
+button.complete { background: var(--sage); color: var(--text); }
+
+input, select {
+  font: inherit;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 8px 16px;
+  border: 1px solid #CFC5AE;
+  border-radius: var(--radius-pill);
+  background: var(--card);
+  color: var(--text);
+}
+
+/* --- 안내 메시지 ----------------------------------------------------------- */
 
 .flash {
   max-width: 360px;
   margin: 0 auto 12px;
-  padding: 10px 12px;
-  border: 1px solid #d33;
-  border-radius: 6px;
-  background: #fdecec;
-  color: #a11;
+  padding: 12px 16px;
+  border-radius: var(--radius-item);
+  background: var(--error-bg);
+  color: var(--error-text);
 }
-
-.placeholder { color: #666; }
-
-.flash.success { border-color: #2a8a4a; background: #e8f6ec; color: #1d6b37; }
 main .flash { max-width: none; }
-.login + .flash, .login ~ .flash { max-width: 360px; }
+.flash.success { background: var(--sage); color: var(--text); }
+.flash.info { background: var(--yellow); color: var(--text); }
 
-.menu { display: flex; gap: 8px; margin-bottom: 16px; }
+.notice { padding: 12px 16px; border-radius: var(--radius-item); background: var(--card-sub); }
+.notice[data-result="guide"] { background: var(--yellow); }
+.notice.error { background: var(--error-bg); color: var(--error-text); }
+
+/* --- UI-01 로그인 ---------------------------------------------------------- */
+
+.login { max-width: 400px; margin: 48px auto; }
+.login form { display: flex; flex-direction: column; gap: 8px; }
+.login label { font-weight: 600; font-size: 0.9rem; margin-top: 4px; }
+.login button { margin-top: 12px; }
+
+/* --- 학생 상단 메뉴 (좁은 화면에서는 줄바꿈) ---------------------------------- */
+
+.menu { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
 .menu a {
-  flex: 1;
-  padding: 10px;
+  flex: 1 1 auto;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 16px;
   text-align: center;
-  border: 1px solid #c5cad3;
-  border-radius: 6px;
-  background: #fff;
-  color: #2f3b52;
+  border-radius: var(--radius-pill);
+  background: var(--card-sub);
+  color: var(--text);
+  font-weight: 600;
   text-decoration: none;
 }
-.menu a.active { background: #2f3b52; color: #fff; }
+.menu a.active { background: var(--primary); color: var(--on-primary); }
 
-h2 { font-size: 1.05rem; margin-top: 24px; }
+/* --- UI-02 조회 폼 --------------------------------------------------------- */
+
 .slot-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
-.slot-form label { display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem; }
-.slot-form input, .slot-form select, .slot-form button { padding: 6px 8px; font-size: 1rem; }
-.hint { color: #555; font-size: 0.9rem; }
+.slot-form label { display: flex; flex-direction: column; gap: 4px; font-size: 0.87rem; font-weight: 600; min-width: 0; }
+.slot-form input[type="date"] { min-width: 0; }
 
-.notice { padding: 10px 12px; border-radius: 6px; background: #f0f3f8; }
-.notice.error { background: #fdecec; color: #a11; }
+/* --- 좌석 상태: 색 + 기존 기호·문구 ------------------------------------------ */
 
-.legend { display: flex; gap: 12px; margin: 8px 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.legend .seat { min-height: 0; padding: 4px 12px; border-radius: var(--radius-pill); font-size: 0.87rem; }
+
 .seat-map {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   padding: 16px;
-  border: 1px dashed #c5cad3;
-  border-radius: 8px;
+  border-radius: var(--radius-card);
+  background: var(--card-sub);
 }
-.seat-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.seat-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .seat {
-  display: inline-block;
-  padding: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  min-width: 0;
+  padding: 8px 4px;
   text-align: center;
-  border: 2px solid #c5cad3;
-  border-radius: 6px;
-  color: #222;
+  white-space: nowrap;
+  border: 2px solid transparent;
+  border-radius: var(--radius-item);
+  background: var(--card);
+  color: var(--text);
+  font-weight: 600;
   text-decoration: none;
 }
-.seat.available { border-color: #2a8a4a; background: #e8f6ec; }
-.seat.unavailable { border-color: #999; background: #e3e3e3; color: #555; }
-.seat.selected { border-color: #2563c9; background: #dbe8fb; font-weight: 600; }
-.seat.idle { background: #fafafa; }
-.entrance { align-self: center; padding: 4px 24px; border: 1px solid #c5cad3; border-radius: 4px; font-size: 0.85rem; }
+.seat.available { background: var(--sage); border-color: var(--sage-line); }
+.seat.unavailable {
+  background: repeating-linear-gradient(135deg, var(--beige) 0 8px, #EDE7D9 8px 16px);
+  border-color: #A89F8C;
+  color: #4F483D;
+}
+.seat.selected { background: var(--blue); border-color: var(--text); }
+.seat.idle { background: var(--card); border-color: var(--line); }
+.entrance {
+  align-self: center;
+  padding: 4px 24px;
+  border-radius: var(--radius-pill);
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 0.85rem;
+}
 
-.detail { padding: 12px 16px; border: 1px solid #c5cad3; border-radius: 8px; }
-.detail button { padding: 8px 20px; font-size: 1rem; }
+/* 현재 이용 상태 · 선택 시간대 가능 여부 표시 (문구는 그대로, 색만 더한다) */
+.status { display: inline-block; padding: 2px 12px; border-radius: var(--radius-pill); font-weight: 600; background: var(--card-sub); }
+.status[data-status="예약 가능"] { background: var(--sage); }
+.status[data-status="예약 중"] { background: var(--yellow); }
+.status[data-status="이용 중"] { background: var(--blue); }
+.status[data-status="예약 불가"] { background: var(--beige); }
 
-.reservation-list { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 12px; }
-.reservation { border: 1px solid #c5cad3; border-radius: 8px; padding: 12px 16px; }
-.reservation-head { display: flex; gap: 16px; align-items: center; }
-.badge { margin-left: auto; padding: 2px 10px; border: 1px solid #888; border-radius: 4px; font-size: 0.9rem; }
-table.data { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-table.data th, table.data td { border: 1px solid #d9dce1; padding: 6px 8px; text-align: left; vertical-align: top; }
-table.data th { background: #f0f3f8; }
+.detail { padding: 20px; border-radius: var(--radius-card); background: var(--blue); }
+.detail p { margin: 0 0 8px; }
+.detail .status { background: var(--card); }
+.detail .status[data-status="예약 가능"] { background: var(--sage); }
+.detail .status[data-status="예약 중"] { background: var(--yellow); }
+.detail .status[data-status="예약 불가"] { background: var(--beige); }
+.detail form { margin-top: 12px; }
 
-.actions { display: flex; gap: 8px; margin-top: 8px; }
-.actions button { padding: 6px 16px; font-size: 1rem; }
-.actions button.secondary { background: #fff; }
+/* --- UI-03 나의 예약 및 이용 ------------------------------------------------- */
+
+.reservation-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.reservation { border-radius: var(--radius-item); padding: 16px; background: var(--card-sub); }
+.reservation-head { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
+.reservation .hint { margin: 8px 0 0; }
+.badge {
+  margin-left: auto;
+  padding: 2px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--card);
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+[data-status="체크인 전"] .badge { background: var(--yellow); }
+[data-status="이용 중"] .badge { background: var(--blue); }
+[data-status="이용 완료"] .badge { background: var(--sage); }
+[data-status="취소됨"] .badge { background: var(--beige); }
+[data-status="체크인 시간 만료"] .badge,
+[data-status="이용 시간 종료"] .badge { background: var(--pink); }
+
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.actions button.secondary { background: var(--card); color: var(--text); box-shadow: inset 0 0 0 1px #A89F8C; }
+
+/* --- UI-04 나의 예약 제한 상태 ----------------------------------------------- */
+
+.restriction-card { padding: 20px; border-radius: var(--radius-card); }
+.restriction-card.restricted { background: var(--pink); color: var(--text); }
+.restriction-card.free { background: var(--sage); }
+.restriction-card strong { display: block; font-size: 1.375rem; margin-bottom: 4px; }
+.restriction-card [data-field="restriction-end"] { font-size: 1.125rem; font-weight: 700; }
+
+/* --- 관리자: PC는 사이드바, 좁은 화면은 상단 메뉴 -------------------------------- */
+
+.admin-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px; align-items: start; }
+.admin-side {
+  position: sticky;
+  top: 16px;
+  padding: 16px;
+  border-radius: var(--radius-card);
+  background: #2A2620;
+  color: var(--bg);
+}
+.admin-side .hint { color: #CFC5AE; margin: 12px 4px 0; font-size: 0.8rem; }
+.side-menu { display: flex; flex-direction: column; gap: 6px; }
+.side-menu a {
+  display: block;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: var(--radius-item);
+  color: var(--bg);
+  text-decoration: none;
+  font-weight: 600;
+}
+.side-menu a:hover { background: rgba(247, 242, 228, 0.1); }
+.side-menu a.active { background: var(--bg); color: var(--text); }
+.admin-side :focus-visible { outline-color: var(--yellow); }
+
+/* --- 관리자 표: 표 영역 안에서만 가로 스크롤 ------------------------------------ */
+
+.table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  border-radius: var(--radius-item);
+  border: 1px solid var(--line);
+  background: var(--card);
+}
+table.data {
+  width: 100%;
+  min-width: 520px;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: normal;
+}
+table.data.wide { min-width: 880px; }
+table.data.wide td { white-space: nowrap; }
+table.data th, table.data td {
+  padding: 10px 12px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+table.data th { background: var(--card-sub); font-weight: 600; white-space: nowrap; }
+table.data tbody tr:nth-child(even) { background: #FBF7EC; }
+table.data tbody tr:last-child td { border-bottom: 0; }
+
+/* 표 안 상태 칸: 기존 문구에 색만 더한다 */
+td[data-status] span,
+.cell-status { display: inline-block; padding: 2px 10px; border-radius: var(--radius-pill); font-weight: 600; white-space: nowrap; }
+td[data-status="예약 가능"] span { background: var(--sage); }
+td[data-status="예약 중"] span { background: var(--yellow); }
+td[data-status="이용 중"] span { background: var(--blue); }
+td[data-status="예약 불가"] span { background: var(--beige); }
+tr[data-status="체크인 전"] .cell-status { background: var(--yellow); }
+tr[data-status="이용 중"] .cell-status { background: var(--blue); }
+tr[data-status="이용 완료"] .cell-status { background: var(--sage); }
+tr[data-status="취소됨"] .cell-status { background: var(--beige); }
+tr[data-status="체크인 시간 만료"] .cell-status,
+tr[data-status="이용 시간 종료"] .cell-status { background: var(--pink); }
+tr[data-cancel="NO_SHOW"] td:first-child { box-shadow: inset 4px 0 0 #D47FA8; }
+tr[data-state="적용 중"] { background: var(--pink-soft) !important; }
+tr[data-state="적용 중"] .cell-status { background: var(--pink); }
+tr[data-state="기간 종료"] .cell-status { background: var(--beige); }
+tr[data-restricted="yes"] .cell-status { background: var(--pink); }
+
+/* --- 좁은 화면 --------------------------------------------------------------- */
+
+@media (max-width: 800px) {
+  .admin-layout { grid-template-columns: minmax(0, 1fr); }
+  .admin-side { position: static; padding: 10px; }
+  .side-menu { flex-direction: row; flex-wrap: wrap; }
+  .side-menu a { flex: 1 1 auto; text-align: center; }
+}
+
+@media (max-width: 640px) {
+  body { font-size: 14px; }
+  main { margin: 12px auto; padding: 0 10px; }
+  .site-header { padding: 10px 12px; }
+  .card { padding: 16px; border-radius: 16px; }
+  h1 { font-size: 1.4rem; }
+  .seat-map { padding: 10px; gap: 8px; }
+  .seat-row { gap: 6px; }
+  .seat { min-height: 52px; font-size: 0.8rem; padding: 6px 2px; border-radius: 10px; }
+  .slot-form label { flex: 1 1 120px; }
+  .slot-form label:first-child { flex-basis: 100%; }
+  .slot-form input, .slot-form select { width: 100%; }
+  .slot-form button { flex: 1 1 100%; }
+  .badge { margin-left: 0; }
+}
