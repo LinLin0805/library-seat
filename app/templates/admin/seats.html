@@ -1,8 +1,66 @@
 {% extends "base.html" %}
 {% block title %}관리자 좌석 현황{% endblock %}
 {% block content %}
-  <section class="card" data-screen="UI-05">
-    <h1>UI-05 관리자 좌석 현황</h1>
-    <p class="placeholder">임시 화면입니다. 관리자 좌석 현황 화면은 작업 6에서 구현합니다.</p>
-  </section>
+{% set active = 'UI-05' %}{% include "admin/_nav.html" %}
+<section class="card" data-screen="UI-05">
+  <h1>UI-05 관리자 좌석 현황</h1>
+
+  {% if load_error %}
+    <p class="notice error" data-result="load-error">{{ load_error }}</p>
+  {% elif not data.current %}
+    <p class="notice" data-result="no-seats">조회 결과가 없습니다. 등록된 좌석이 없습니다.</p>
+  {% else %}
+    <h2>① 현재 좌석 상태 <span class="hint">(기준 시각 {{ data.now }})</span></h2>
+    <table class="data" data-table="current">
+      <thead><tr><th>좌석</th><th>현재 상태</th></tr></thead>
+      <tbody>
+        {% for seat in data.current %}
+          <tr data-seat="{{ seat.seat_id }}"><td>{{ seat.seat_id }}</td><td data-field="current-status">{{ seat.status }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+
+  <h2>② 선택 시간대의 예약 현황</h2>
+  <form method="get" action="{{ url_for('admin.seats') }}" class="slot-form">
+    <label>날짜 <input type="date" name="date" value="{{ query.date }}" required></label>
+    <label>시작
+      <select name="start" required>
+        <option value="">선택</option>
+        {% for t in time_options %}<option value="{{ t }}" {{ 'selected' if t == query.start }}>{{ t }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>종료
+      <select name="end" required>
+        <option value="">선택</option>
+        {% for t in time_options %}<option value="{{ t }}" {{ 'selected' if t == query.end }}>{{ t }}</option>{% endfor %}
+      </select>
+    </label>
+    <button type="submit">조회</button>
+  </form>
+  <p class="hint">운영 시간 {{ open_time.strftime('%H:%M') }}~{{ close_time.strftime('%H:%M') }} | 10분 단위 | 최소 20분, 최대 4시간 (학생 화면과 같은 기준)</p>
+
+  {% if query_error %}
+    <p class="notice error" data-result="query-error">{{ query_error }}</p>
+  {% elif not slot %}
+    <p class="notice" data-result="guide">날짜와 시작·종료 시각을 선택하고 조회해 주세요.</p>
+  {% elif data and data.slot %}
+    <table class="data" data-table="slot">
+      <thead><tr><th>좌석</th><th>{{ data.slot.label }}</th><th>겹치는 예약 (이용자 · 시간 · 처리 상태)</th></tr></thead>
+      <tbody>
+        {% for seat in data.slot.seats %}
+          <tr data-seat="{{ seat.seat_id }}">
+            <td>{{ seat.seat_id }}</td>
+            <td data-field="slot-available">{{ seat.label }}</td>
+            <td>
+              {% for r in seat.reservations %}
+                <div data-reservation="{{ r.reservation_id }}">#{{ r.reservation_id }} {{ r.user_id }} · {{ r.time }} · {{ r.status }}</div>
+              {% else %}-{% endfor %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+</section>
 {% endblock %}

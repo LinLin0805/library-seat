@@ -422,7 +422,7 @@ def check_out(db, user_id: str, reservation_id: int, now: datetime) -> Reservati
 
 
 def list_user_reservations(db, user_id: str, now: datetime) -> list[dict]:
-    """UI-03 본인 예약 목록과 항목별 표시 상태."""
+    """UI-03 본인 예약 목록과 항목별 표시 상태. 상태 이름은 reservation_status_label과 같다."""
     rows = db.execute(
         """
         SELECT r.*, u.usage_id, u.check_in_at, u.check_out_at, u.end_type
@@ -437,45 +437,53 @@ def list_user_reservations(db, user_id: str, now: datetime) -> list[dict]:
     for row in rows:
         start = clock.from_db(row["start_at"])
         end = clock.from_db(row["end_at"])
+        label = reservation_status_label(row, now)
         item = {
             "reservation_id": row["reservation_id"],
             "seat_id": row["seat_id"],
             "time_label": f"{start:%Y-%m-%d %H:%M}~{end:%H:%M}",
+            "status_label": label,
             "detail": "",
             "can_cancel": False,
             "can_check_in": False,
             "can_check_out": False,
         }
-        if row["status"] == "CANCELLED":
-            item["status_label"] = "취소됨"
+        if label == "취소됨":
             item["detail"] = (
                 "취소 사유: 미체크인 자동 취소 (No-show)"
                 if row["cancel_reason"] == "NO_SHOW"
                 else "취소 사유: 사용자 취소"
             )
-        elif row["usage_id"] is not None and row["check_out_at"] is not None:
-            item["status_label"] = "이용 완료"
+        elif label == "이용 완료":
             checked_in = clock.from_db(row["check_in_at"])
             checked_out = clock.from_db(row["check_out_at"])
             kind = "수동 체크아웃" if row["end_type"] == "MANUAL" else "자동 종료"
             item["detail"] = f"체크인 {checked_in:%H:%M:%S} · 종료 {checked_out:%H:%M:%S} ({kind})"
-        elif row["usage_id"] is not None and now >= end:
-            # R-54: 종료 시각이 지난 이용은 자동 종료 처리 전이라도 "이용 중"으로 표시하지 않는다.
-            item["status_label"] = "이용 시간 종료"
+        elif label == "이용 시간 종료":
             item["detail"] = (
                 f"체크인 {clock.from_db(row['check_in_at']):%H:%M:%S} · "
                 f"예약 종료 시각 {end:%H:%M:%S}에 자동 종료됩니다."
             )
-        elif row["usage_id"] is not None:
-            item["status_label"] = "이용 중"
+        elif label == "이용 중":
             item["detail"] = f"체크인 {clock.from_db(row['check_in_at']):%H:%M:%S}"
             item["can_check_out"] = True
-        elif now < start + CHECK_IN_WINDOW:
-            item["status_label"] = "체크인 전"
+        elif label == "체크인 전":
             item["detail"] = "예약 시작 시각부터 15분 이내에 체크인할 수 있습니다."
             item["can_cancel"] = True
             item["can_check_in"] = True
-        else:
-            item["status_label"] = "체크인 시간 만료"
         items.append(item)
     return items
+
+
+def reservation_status_label(row, now: datetime) -> str:
+    """예약 행(Reservations + SeatUsages 열)의 처리 상태 이름. 학생 UI-03과 관리자 UI-06이 같이 쓴다."""
+    start = clock.from_db(row["start_at"])
+    end = clock.from_db(row["end_at"])
+    if row["status"] == "CANCELLED":
+        return "취소됨"
+    if row["usage_id"] is not None and row["check_out_at"] is not None:
+        return "이용 완료"
+    if row["usage_id"] is not None:
+        # R-54: 종료 시각이 지난 이용은 자동 종료 처리 전이라도 "이용 중"으로 표시하지 않는다.
+        return "이용 시간 종료" if now >= end else "이용 중"
+    return "체크인 전" if now < start + CHECK_IN_WINDOW else "체크인 시간 만료"

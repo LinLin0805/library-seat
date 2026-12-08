@@ -1,0 +1,6 @@
+<nav class="menu">
+  <a href="{{ url_for('admin.seats') }}" class="{{ 'active' if active == 'UI-05' }}">좌석 현황</a>
+  <a href="{{ url_for('admin.records') }}" class="{{ 'active' if active == 'UI-06' }}">예약 및 이용 기록</a>
+  <a href="{{ url_for('admin.no_shows') }}" class="{{ 'active' if active == 'UI-07' }}">No-show 및 예약 제한 현황</a>
+</nav>
+<p class="hint">관리자 화면은 조회 전용입니다. 기록을 수정하거나 삭제할 수 없습니다.</p>
