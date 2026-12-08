@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}접근 권한 없음{% endblock %}
+{% block content %}
+  <section class="card" data-screen="FORBIDDEN">
+    <h1>접근 권한이 없습니다</h1>
+    <p>이 화면을 이용할 권한이 없습니다. 본인 계정의 메뉴를 이용해 주세요.</p>
+    <p><a href="{{ url_for('auth.index') }}">내 첫 화면으로 이동</a></p>
+  </section>
+{% endblock %}

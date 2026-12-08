@@ -1,0 +1,11 @@
+.venv/
+
+# 로컬 DB와 비밀 설정 (instance/config.py, instance/*.sqlite)
+instance/
+*.sqlite
+*.sqlite3
+.env
+
+# Python / pytest 캐시
+__pycache__/
+.pytest_cache/

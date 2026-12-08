@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · 도서관 좌석 예약</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="site-header">
+    <span class="site-title">대학교 도서관 좌석 예약 및 이용 관리 시스템</span>
+    {% if g.user %}
+      <span class="user-info">
+        {{ g.user['login_id'] }} ({{ '관리자' if g.user['role'] == 'ADMIN' else '학생' }})
+        <form method="post" action="{{ url_for('auth.logout') }}" class="inline">
+          <button type="submit">로그아웃</button>
+        </form>
+      </span>
+    {% endif %}
+  </header>
+  <main>
+    {% for message in get_flashed_messages() %}
+      <p class="flash" role="alert">{{ message }}</p>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

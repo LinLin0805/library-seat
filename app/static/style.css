@@ -1,0 +1,45 @@
+body {
+  margin: 0;
+  font-family: system-ui, "Malgun Gothic", sans-serif;
+  background: #f5f6f8;
+  color: #222;
+}
+
+.site-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 24px;
+  background: #2f3b52;
+  color: #fff;
+}
+
+.site-title { font-weight: 600; }
+.user-info { display: flex; gap: 8px; align-items: center; }
+form.inline { display: inline; }
+
+main { max-width: 960px; margin: 24px auto; padding: 0 16px; }
+
+.card {
+  background: #fff;
+  border: 1px solid #d9dce1;
+  border-radius: 8px;
+  padding: 24px;
+}
+
+.login { max-width: 360px; margin: 48px auto; }
+.login form { display: flex; flex-direction: column; gap: 8px; }
+.login input { padding: 8px; font-size: 1rem; }
+.login button { margin-top: 8px; padding: 10px; font-size: 1rem; }
+
+.flash {
+  max-width: 360px;
+  margin: 0 auto 12px;
+  padding: 10px 12px;
+  border: 1px solid #d33;
+  border-radius: 6px;
+  background: #fdecec;
+  color: #a11;
+}
+
+.placeholder { color: #666; }
