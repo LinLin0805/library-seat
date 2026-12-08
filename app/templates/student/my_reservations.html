@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}나의 예약 및 이용{% endblock %}
+{% block content %}
+{% set active = 'UI-03' %}{% include "student/_nav.html" %}
+<section class="card" data-screen="UI-03">
+  <h1>UI-03 나의 예약 및 이용</h1>
+  {% if load_error %}
+    <p class="notice error" data-result="load-error">{{ load_error }}</p>
+  {% elif not items %}
+    <p class="notice" data-result="empty">조회 결과가 없습니다. 예약 내역이 없습니다.</p>
+  {% else %}
+    <ul class="reservation-list">
+      {% for item in items %}
+        <li class="reservation" data-reservation="{{ item.reservation_id }}">
+          <div class="reservation-head">
+            <strong>좌석 {{ item.seat_id }}</strong>
+            <span>{{ item.time_label }}</span>
+            <span class="badge" data-field="status">{{ item.status_label }}</span>
+          </div>
+          {% if item.detail %}<p class="hint">{{ item.detail }}</p>{% endif %}
+          {% if item.can_cancel %}
+            <form method="post" action="{{ url_for('student.cancel', reservation_id=item.reservation_id) }}">
+              <button type="submit">예약 취소</button>
+            </form>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+</section>
+{% endblock %}

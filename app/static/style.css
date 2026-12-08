@@ -43,3 +43,62 @@ main { max-width: 960px; margin: 24px auto; padding: 0 16px; }
 }
 
 .placeholder { color: #666; }
+
+.flash.success { border-color: #2a8a4a; background: #e8f6ec; color: #1d6b37; }
+main .flash { max-width: none; }
+.login + .flash, .login ~ .flash { max-width: 360px; }
+
+.menu { display: flex; gap: 8px; margin-bottom: 16px; }
+.menu a {
+  flex: 1;
+  padding: 10px;
+  text-align: center;
+  border: 1px solid #c5cad3;
+  border-radius: 6px;
+  background: #fff;
+  color: #2f3b52;
+  text-decoration: none;
+}
+.menu a.active { background: #2f3b52; color: #fff; }
+
+h2 { font-size: 1.05rem; margin-top: 24px; }
+.slot-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.slot-form label { display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem; }
+.slot-form input, .slot-form select, .slot-form button { padding: 6px 8px; font-size: 1rem; }
+.hint { color: #555; font-size: 0.9rem; }
+
+.notice { padding: 10px 12px; border-radius: 6px; background: #f0f3f8; }
+.notice.error { background: #fdecec; color: #a11; }
+
+.legend { display: flex; gap: 12px; margin: 8px 0; }
+.seat-map {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px dashed #c5cad3;
+  border-radius: 8px;
+}
+.seat-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.seat {
+  display: inline-block;
+  padding: 10px;
+  text-align: center;
+  border: 2px solid #c5cad3;
+  border-radius: 6px;
+  color: #222;
+  text-decoration: none;
+}
+.seat.available { border-color: #2a8a4a; background: #e8f6ec; }
+.seat.unavailable { border-color: #999; background: #e3e3e3; color: #555; }
+.seat.selected { border-color: #2563c9; background: #dbe8fb; font-weight: 600; }
+.seat.idle { background: #fafafa; }
+.entrance { align-self: center; padding: 4px 24px; border: 1px solid #c5cad3; border-radius: 4px; font-size: 0.85rem; }
+
+.detail { padding: 12px 16px; border: 1px solid #c5cad3; border-radius: 8px; }
+.detail button { padding: 8px 20px; font-size: 1rem; }
+
+.reservation-list { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.reservation { border: 1px solid #c5cad3; border-radius: 8px; padding: 12px 16px; }
+.reservation-head { display: flex; gap: 16px; align-items: center; }
+.badge { margin-left: auto; padding: 2px 10px; border: 1px solid #888; border-radius: 4px; font-size: 0.9rem; }

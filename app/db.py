@@ -1,6 +1,7 @@
 """SQLite 연결, 스키마 생성, 초기 데이터(좌석·테스트 계정)."""
 
 import sqlite3
+from contextlib import contextmanager
 
 import click
 from flask import current_app, g
@@ -28,10 +29,27 @@ MIN_PASSWORD_LENGTH = 8
 
 def get_db() -> sqlite3.Connection:
     if "db" not in g:
-        g.db = sqlite3.connect(current_app.config["DATABASE"])
+        # isolation_level=None: 트랜잭션을 write_transaction()으로 직접 제어한다.
+        g.db = sqlite3.connect(current_app.config["DATABASE"], timeout=10, isolation_level=None)
         g.db.row_factory = sqlite3.Row
         g.db.execute("PRAGMA foreign_keys = ON")
     return g.db
+
+
+@contextmanager
+def write_transaction(db: sqlite3.Connection):
+    """BEGIN IMMEDIATE로 쓰기 잠금을 먼저 잡는다.
+
+    검사와 저장 사이에 다른 요청이 끼어들지 못하므로, 동시에 같은 좌석을
+    예약해도 한 건만 저장된다(NFR-05). 예외가 나면 모두 되돌린다.
+    """
+    db.execute("BEGIN IMMEDIATE")
+    try:
+        yield db
+    except BaseException:
+        db.execute("ROLLBACK")
+        raise
+    db.execute("COMMIT")
 
 
 def close_db(_error=None) -> None:
@@ -54,26 +72,25 @@ def seed_db(student_password: str, admin_password: str) -> dict:
             raise ValueError(f"비밀번호는 {MIN_PASSWORD_LENGTH}자 이상이어야 합니다.")
 
     passwords = {"student": student_password, "admin": admin_password}
-    db = get_db()
     added_seats = 0
-    for seat_id in (seat for row in SEAT_LAYOUT for seat in row):
-        cursor = db.execute("INSERT OR IGNORE INTO Seats (seat_id) VALUES (?)", (seat_id,))
-        added_seats += cursor.rowcount
-
     added_users = []
-    for user_id, login_id, role, kind in SEED_USERS:
-        exists = db.execute(
-            "SELECT 1 FROM Users WHERE user_id = ? OR login_id = ?", (user_id, login_id)
-        ).fetchone()
-        if exists:
-            continue
-        db.execute(
-            "INSERT INTO Users (user_id, login_id, password_hash, role) VALUES (?, ?, ?, ?)",
-            (user_id, login_id, generate_password_hash(passwords[kind]), role),
-        )
-        added_users.append(login_id)
+    with write_transaction(get_db()) as db:
+        for seat_id in (seat for row in SEAT_LAYOUT for seat in row):
+            cursor = db.execute("INSERT OR IGNORE INTO Seats (seat_id) VALUES (?)", (seat_id,))
+            added_seats += cursor.rowcount
 
-    db.commit()
+        for user_id, login_id, role, kind in SEED_USERS:
+            exists = db.execute(
+                "SELECT 1 FROM Users WHERE user_id = ? OR login_id = ?", (user_id, login_id)
+            ).fetchone()
+            if exists:
+                continue
+            db.execute(
+                "INSERT INTO Users (user_id, login_id, password_hash, role) VALUES (?, ?, ?, ?)",
+                (user_id, login_id, generate_password_hash(passwords[kind]), role),
+            )
+            added_users.append(login_id)
+
     return {"seats": added_seats, "users": added_users}
 
 

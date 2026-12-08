@@ -1,0 +1,280 @@
+"""좌석 조회·예약·취소 처리 (02-spec F-01~F-03, 7장 R-10~R-15, R-20~R-22, R-30~R-35).
+
+시간 구간은 [시작, 종료)로 판단한다 (R-01).
+거부 사유는 정해진 순서로 검사해 처음 걸린 사유 하나만 안내한다:
+입력 형식 → 10분 단위 → 시작 < 종료 → 20분·4시간 → 운영 시간 → 현재 시각 이후
+→ 같은 좌석 중복 → 본인 예약 중복.
+예약 제한(R-16)은 작업 5에서 추가한다.
+"""
+
+from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta
+
+from . import clock
+from .db import SEAT_LAYOUT, write_transaction
+from .reservation_state import CHECK_IN_WINDOW, Reservation, ReservationError
+
+OPEN_TIME = time(8, 0)
+CLOSE_TIME = time(22, 0)
+TIME_UNIT_MINUTES = 10
+MIN_DURATION = timedelta(minutes=20)
+MAX_DURATION = timedelta(hours=4)
+
+MSG_BAD_FORMAT = "날짜와 시작·종료 시각을 올바르게 입력해 주세요."
+MSG_TIME_UNIT = "예약 시각은 10분 단위로 선택해 주세요."
+MSG_END_BEFORE_START = "종료 시각은 시작 시각보다 늦어야 합니다."
+MSG_TOO_SHORT = "예약 시간은 최소 20분이어야 합니다."
+MSG_TOO_LONG = "예약 시간은 최대 4시간까지 가능합니다."
+MSG_OUTSIDE_HOURS = "운영 시간(08:00~22:00) 안에서만 예약할 수 있습니다."
+MSG_NOT_FUTURE = "현재 시각 이후의 시간대를 선택해 주세요."
+MSG_SEAT_TAKEN = "선택한 좌석은 해당 시간대에 이미 예약되어 있습니다."
+MSG_USER_OVERLAP = "같은 시간대에 이미 예약한 좌석이 있습니다."
+MSG_NO_SEAT = "존재하지 않는 좌석입니다."
+MSG_NO_RESERVATION = "취소할 예약이 없습니다."
+
+SEAT_AVAILABLE = "예약 가능"
+SEAT_RESERVED = "예약 중"
+SEAT_IN_USE = "이용 중"
+
+
+@dataclass(frozen=True)
+class TimeSlot:
+    start: datetime
+    end: datetime
+
+    @property
+    def date_text(self) -> str:
+        return self.start.strftime("%Y-%m-%d")
+
+    @property
+    def label(self) -> str:
+        return f"{self.date_text} {self.start:%H:%M}~{self.end:%H:%M}"
+
+
+def time_options() -> list[str]:
+    """UI-02 시각 선택지: 08:00~22:00, 10분 단위."""
+    options = []
+    minutes = OPEN_TIME.hour * 60
+    while minutes <= CLOSE_TIME.hour * 60:
+        options.append(f"{minutes // 60:02d}:{minutes % 60:02d}")
+        minutes += TIME_UNIT_MINUTES
+    return options
+
+
+def _parse_time(text: str) -> time:
+    text = (text or "").strip()
+    for fmt in ("%H:%M", "%H:%M:%S"):
+        try:
+            return datetime.strptime(text, fmt).time()
+        except ValueError:
+            continue
+    raise ReservationError(MSG_BAD_FORMAT)
+
+
+def parse_slot(date_text: str, start_text: str, end_text: str) -> TimeSlot:
+    """입력을 검증해 TimeSlot으로 만든다. 현재 시각과 DB는 보지 않는다."""
+    try:
+        day = date.fromisoformat((date_text or "").strip())
+    except ValueError as error:
+        raise ReservationError(MSG_BAD_FORMAT) from error
+    start_time = _parse_time(start_text)
+    end_time = _parse_time(end_text)
+
+    for value in (start_time, end_time):
+        if value.minute % TIME_UNIT_MINUTES or value.second or value.microsecond:
+            raise ReservationError(MSG_TIME_UNIT)
+
+    start = datetime.combine(day, start_time, tzinfo=clock.KST)
+    end = datetime.combine(day, end_time, tzinfo=clock.KST)
+    if start >= end:
+        raise ReservationError(MSG_END_BEFORE_START)
+    if end - start < MIN_DURATION:
+        raise ReservationError(MSG_TOO_SHORT)
+    if end - start > MAX_DURATION:
+        raise ReservationError(MSG_TOO_LONG)
+    if start_time < OPEN_TIME or end_time > CLOSE_TIME:
+        raise ReservationError(MSG_OUTSIDE_HOURS)
+    return TimeSlot(start, end)
+
+
+# --- 점유 판단 -------------------------------------------------------------
+
+# 시간대를 점유하는 예약: 취소되지 않았고, 이용이 종료되지 않았고,
+# 체크인 기한(S + 15분)이 지난 미체크인 예약이 아닌 것 (R-22, D-02, D-06).
+_OCCUPYING = """
+    SELECT r.reservation_id, r.user_id, r.seat_id, r.start_at, r.end_at
+    FROM Reservations r
+    LEFT JOIN SeatUsages u ON u.reservation_id = r.reservation_id
+    WHERE r.status = 'CONFIRMED'
+      AND u.check_out_at IS NULL
+      AND NOT (u.usage_id IS NULL AND r.start_at <= :expired_before)
+      AND r.start_at < :slot_end
+      AND r.end_at > :slot_start
+"""
+
+
+def _occupying_params(slot: TimeSlot, now: datetime) -> dict:
+    return {
+        "slot_start": clock.to_db(slot.start),
+        "slot_end": clock.to_db(slot.end),
+        # start_at <= now - 15분 이면 체크인 기한이 지난 예약이다.
+        "expired_before": clock.to_db(now - CHECK_IN_WINDOW),
+    }
+
+
+def _seat_taken(db, seat_id: str, slot: TimeSlot, now: datetime) -> bool:
+    row = db.execute(
+        _OCCUPYING + " AND r.seat_id = :seat_id LIMIT 1",
+        {**_occupying_params(slot, now), "seat_id": seat_id},
+    ).fetchone()
+    return row is not None
+
+
+def _user_overlaps(db, user_id: str, slot: TimeSlot, now: datetime) -> bool:
+    row = db.execute(
+        _OCCUPYING + " AND r.user_id = :user_id LIMIT 1",
+        {**_occupying_params(slot, now), "user_id": user_id},
+    ).fetchone()
+    return row is not None
+
+
+def current_seat_statuses(db, now: datetime) -> dict[str, str]:
+    """좌석별 현재 상태 (02-spec 3.1). 학생·관리자 화면이 같은 기준을 쓴다."""
+    statuses = {row["seat_id"]: SEAT_AVAILABLE for row in db.execute("SELECT seat_id FROM Seats")}
+    now_text = clock.to_db(now)
+    rows = db.execute(
+        """
+        SELECT r.seat_id, r.start_at, u.usage_id, u.check_out_at
+        FROM Reservations r
+        LEFT JOIN SeatUsages u ON u.reservation_id = r.reservation_id
+        WHERE r.status = 'CONFIRMED' AND r.start_at <= :now AND r.end_at > :now
+        """,
+        {"now": now_text},
+    ).fetchall()
+    for row in rows:
+        if row["usage_id"] is not None:
+            if row["check_out_at"] is None:
+                statuses[row["seat_id"]] = SEAT_IN_USE
+        elif now < clock.from_db(row["start_at"]) + CHECK_IN_WINDOW:
+            # 체크인 기한이 지난 미체크인 예약은 제외한다 (D-06).
+            statuses[row["seat_id"]] = SEAT_RESERVED
+    return statuses
+
+
+def seat_overview(db, now: datetime, slot: TimeSlot | None):
+    """UI-02 배치도 데이터: 좌석별 현재 상태와 선택 시간대 예약 가능 여부."""
+    current = current_seat_statuses(db, now)
+    taken = set()
+    if slot is not None:
+        taken = {
+            row["seat_id"]
+            for row in db.execute(_OCCUPYING, _occupying_params(slot, now)).fetchall()
+        }
+    layout = []
+    for row in SEAT_LAYOUT:
+        layout.append(
+            [
+                {
+                    "seat_id": seat_id,
+                    "current_status": current.get(seat_id, SEAT_AVAILABLE),
+                    "available": None if slot is None else seat_id not in taken,
+                    "exists": seat_id in current,
+                }
+                for seat_id in row
+            ]
+        )
+    return layout, len(current)
+
+
+# --- 예약 ------------------------------------------------------------------
+
+def create_reservation(db, user_id: str, seat_id: str, slot: TimeSlot, now: datetime) -> int:
+    """예약을 저장한다. 중복 검사와 저장은 하나의 트랜잭션이다 (NFR-05)."""
+    if slot.start <= now:
+        raise ReservationError(MSG_NOT_FUTURE)
+    with write_transaction(db):
+        if db.execute("SELECT 1 FROM Seats WHERE seat_id = ?", (seat_id,)).fetchone() is None:
+            raise ReservationError(MSG_NO_SEAT)
+        if _seat_taken(db, seat_id, slot, now):
+            raise ReservationError(MSG_SEAT_TAKEN)
+        if _user_overlaps(db, user_id, slot, now):
+            raise ReservationError(MSG_USER_OVERLAP)
+        cursor = db.execute(
+            "INSERT INTO Reservations (user_id, seat_id, start_at, end_at, status) "
+            "VALUES (?, ?, ?, ?, 'CONFIRMED')",
+            (user_id, seat_id, clock.to_db(slot.start), clock.to_db(slot.end)),
+        )
+        return cursor.lastrowid
+
+
+# --- 조회·취소 -------------------------------------------------------------
+
+def _load(db, reservation_id: int) -> Reservation | None:
+    row = db.execute("SELECT * FROM Reservations WHERE reservation_id = ?", (reservation_id,)).fetchone()
+    if row is None:
+        return None
+    usage = db.execute(
+        "SELECT * FROM SeatUsages WHERE reservation_id = ?", (reservation_id,)
+    ).fetchone()
+    return Reservation(row, usage)
+
+
+def cancel_reservation(db, user_id: str, reservation_id: int, now: datetime) -> Reservation:
+    """본인 예약만 직접 취소한다 (R-30~R-35, D-01). 상태 판단은 상태 객체가 한다."""
+    with write_transaction(db):
+        reservation = _load(db, reservation_id)
+        # 다른 학생의 예약은 존재 여부도 알리지 않는다 (NFR-03).
+        if reservation is None or reservation.user_id != user_id:
+            raise ReservationError(MSG_NO_RESERVATION)
+        reservation.cancel("USER_CANCEL", now)
+        db.execute(
+            "UPDATE Reservations SET status = ?, cancelled_at = ?, cancel_reason = ? "
+            "WHERE reservation_id = ? AND status = 'CONFIRMED'",
+            (reservation.status, reservation.cancelled_at, reservation.cancel_reason, reservation_id),
+        )
+    return reservation
+
+
+def list_user_reservations(db, user_id: str, now: datetime) -> list[dict]:
+    """UI-03 본인 예약 목록과 항목별 표시 상태."""
+    rows = db.execute(
+        """
+        SELECT r.*, u.usage_id, u.check_in_at, u.check_out_at, u.end_type
+        FROM Reservations r
+        LEFT JOIN SeatUsages u ON u.reservation_id = r.reservation_id
+        WHERE r.user_id = ?
+        ORDER BY r.start_at DESC, r.reservation_id DESC
+        """,
+        (user_id,),
+    ).fetchall()
+    items = []
+    for row in rows:
+        start = clock.from_db(row["start_at"])
+        end = clock.from_db(row["end_at"])
+        item = {
+            "reservation_id": row["reservation_id"],
+            "seat_id": row["seat_id"],
+            "time_label": f"{start:%Y-%m-%d %H:%M}~{end:%H:%M}",
+            "detail": "",
+            "can_cancel": False,
+        }
+        if row["status"] == "CANCELLED":
+            item["status_label"] = "취소됨"
+            item["detail"] = (
+                "취소 사유: 미체크인 자동 취소 (No-show)"
+                if row["cancel_reason"] == "NO_SHOW"
+                else "취소 사유: 사용자 취소"
+            )
+        elif row["usage_id"] is not None and row["check_out_at"] is not None:
+            item["status_label"] = "이용 완료"
+            item["detail"] = "수동 체크아웃" if row["end_type"] == "MANUAL" else "자동 종료"
+        elif row["usage_id"] is not None:
+            item["status_label"] = "이용 중"
+        elif now < start + CHECK_IN_WINDOW:
+            item["status_label"] = "체크인 전"
+            item["detail"] = "예약 시작 시각부터 15분 이내에 체크인할 수 있습니다."
+            item["can_cancel"] = True
+        else:
+            item["status_label"] = "체크인 시간 만료"
+        items.append(item)
+    return items

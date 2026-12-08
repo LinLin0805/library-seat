@@ -1,8 +1,87 @@
 {% extends "base.html" %}
 {% block title %}좌석 조회 및 예약{% endblock %}
 {% block content %}
-  <section class="card" data-screen="UI-02">
-    <h1>UI-02 좌석 조회 및 예약</h1>
-    <p class="placeholder">임시 화면입니다. 좌석 조회·예약 화면은 작업 2에서 구현합니다.</p>
-  </section>
+{% set active = 'UI-02' %}{% include "student/_nav.html" %}
+<section class="card" data-screen="UI-02">
+  <h1>UI-02 좌석 조회 및 예약</h1>
+
+  <h2>① 조회 시간대</h2>
+  <form method="get" action="{{ url_for('student.seats') }}" class="slot-form">
+    <label>날짜 <input type="date" name="date" value="{{ query.date }}" required></label>
+    <label>시작
+      <select name="start" required>
+        <option value="">선택</option>
+        {% for t in time_options %}<option value="{{ t }}" {{ 'selected' if t == query.start }}>{{ t }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>종료
+      <select name="end" required>
+        <option value="">선택</option>
+        {% for t in time_options %}<option value="{{ t }}" {{ 'selected' if t == query.end }}>{{ t }}</option>{% endfor %}
+      </select>
+    </label>
+    <button type="submit">조회</button>
+  </form>
+  <p class="hint">운영 시간 {{ open_time.strftime('%H:%M') }}~{{ close_time.strftime('%H:%M') }} | 10분 단위 | 1회 최소 20분, 최대 4시간</p>
+
+  <h2>② 좌석 배치도</h2>
+  {% if load_error %}
+    <p class="notice error" data-result="load-error">{{ load_error }}</p>
+  {% elif seat_count == 0 %}
+    <p class="notice" data-result="no-seats">조회 결과가 없습니다. 등록된 좌석이 없습니다.</p>
+  {% else %}
+    {% if not queried %}
+      <p class="notice" data-result="guide">날짜와 시작·종료 시각을 선택하고 조회해 주세요. 배치도의 예약 가능 여부는 선택한 시간대 기준입니다.</p>
+    {% elif query_error %}
+      <p class="notice error" data-result="query-error">{{ query_error }}</p>
+    {% endif %}
+    <div class="legend">
+      <span class="seat available">○ 예약 가능</span>
+      <span class="seat unavailable">× 예약 불가</span>
+      <span class="seat selected">✓ 선택됨</span>
+    </div>
+    <div class="seat-map">
+      {% for row in layout %}
+        <div class="seat-row">
+          {% for seat in row %}
+            {% if slot %}
+              {% set is_selected = selected and selected.seat_id == seat.seat_id %}
+              <a class="seat {{ 'selected' if is_selected else ('available' if seat.available else 'unavailable') }}"
+                 data-seat="{{ seat.seat_id }}" data-available="{{ 'yes' if seat.available else 'no' }}"
+                 href="{{ url_for('student.seats', date=query.date, start=query.start, end=query.end, seat=seat.seat_id) }}">
+                {{ '✓' if is_selected else ('○' if seat.available else '×') }} {{ seat.seat_id }}
+              </a>
+            {% else %}
+              <span class="seat idle" data-seat="{{ seat.seat_id }}">{{ seat.seat_id }}</span>
+            {% endif %}
+          {% endfor %}
+        </div>
+      {% endfor %}
+      <div class="entrance">출입구</div>
+    </div>
+    {% if slot %}<p class="hint">※ 배치도의 예약 가능 여부는 선택한 시간대({{ slot.label }}) 기준입니다.</p>{% endif %}
+
+    <h2>③ 선택한 좌석 및 예약 정보</h2>
+    {% if selected %}
+      <div class="detail" data-selected="{{ selected.seat_id }}">
+        <p><strong>선택 좌석: {{ selected.seat_id }}</strong> | 현재 이용 상태: <span data-field="current-status">{{ selected.current_status }}</span></p>
+        <p>선택 시간대: {{ slot.label }}</p>
+        <p>선택 시간대 예약 가능 여부: <span data-field="slot-available">{{ '예약 가능' if selected.available else '예약 불가' }}</span></p>
+        {% if selected.available %}
+          <form method="post" action="{{ url_for('student.reserve') }}">
+            <input type="hidden" name="seat_id" value="{{ selected.seat_id }}">
+            <input type="hidden" name="date" value="{{ query.date }}">
+            <input type="hidden" name="start" value="{{ query.start }}">
+            <input type="hidden" name="end" value="{{ query.end }}">
+            <button type="submit">예약하기</button>
+          </form>
+        {% else %}
+          <p class="hint">선택한 시간대에 예약할 수 없는 좌석입니다.</p>
+        {% endif %}
+      </div>
+    {% elif slot %}
+      <p class="hint">배치도에서 좌석을 선택해 주세요.</p>
+    {% endif %}
+  {% endif %}
+</section>
 {% endblock %}
