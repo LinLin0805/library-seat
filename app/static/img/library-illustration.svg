@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 400" role="img" aria-hidden="true" focusable="false">
   <!-- 도서관 열람실 일러스트 (자체 제작, 사이트 색상만 사용) -->
   <!-- 배경 -->
-  <rect x="0" y="0" width="480" height="400" rx="28" fill="#F1EAD6"/>
+  <rect x="0" y="0" width="480" height="400" rx="28" fill="#E4EDF8"/>
   <circle cx="392" cy="86" r="46" fill="#FFFCF4" opacity="0.7"/>
 
   <!-- 책장 -->

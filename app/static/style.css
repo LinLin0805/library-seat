@@ -1,12 +1,12 @@
 /* 도서관 좌석 예약 — 네이비 블루 테마
-   기본: 배경 #F3F6FB, 카드 #FFFFFF, 주 색 #233E63, 본문 #1F2937
+   기본: 배경 #F0F4FA, 카드 #FFFFFF, 주 색 #233E63, 본문 #1F2937
    상태 색은 상태와 안내 구분에만 쓴다. 외부 폰트는 내려받지 않는다(설치된 글꼴만 사용). */
 
 :root {
-  --bg: #F3F6FB;
+  --bg: #F0F4FA;
   --card: #FFFFFF;
-  --card-sub: #F3F6FB;   /* 카드 안 보조 면 (배경과 같은 색 + 테두리) */
-  --line: #D5DDE8;
+  --card-sub: #F0F4FA;   /* 카드 안 보조 면 (배경과 같은 색 + 테두리) */
+  --line: #CBD5E1;
   --field-line: #7A8AA2; /* 입력 칸 테두리: 흰 바탕 대비 3:1 이상 */
   --text: #1F2937;
   --text-sub: #64748B;
@@ -15,6 +15,8 @@
   --primary-hover: #192F4D;
   --on-primary: #FFFFFF;
   --info-box: #EAF1FC;   /* 안내 · 정보 영역 */
+  --shadow-card: 0 4px 16px rgba(35, 62, 99, 0.08);
+  --focus-ring: 0 0 0 3px rgba(35, 62, 99, 0.18);
 
   --ok-bg: #E2EFE9;      /* 예약 가능 · 이용 완료 · 성공 */
   --ok-text: #276749;
@@ -93,7 +95,7 @@ main { max-width: 960px; margin: 24px auto; padding: 0 16px; }
   background: var(--card);
   border-radius: var(--radius-card);
   padding: 24px;
-  box-shadow: 0 0 0 1px var(--line), 0 1px 3px rgba(15, 23, 42, 0.06);
+  box-shadow: 0 0 0 1px var(--line), var(--shadow-card);
   min-width: 0;
 }
 
@@ -149,7 +151,13 @@ input, select {
   color: var(--text);
 }
 input:hover, select:hover { border-color: var(--primary); }
-input:focus-visible, select:focus-visible { border-color: var(--primary); }
+/* 입력 칸 포커스: 진한 테두리 + 옅은 링 (굵은 외곽선 대신) */
+input:focus-visible, select:focus-visible {
+  border-color: var(--primary);
+  outline: 1px solid var(--primary);
+  outline-offset: 0;
+  box-shadow: var(--focus-ring);
+}
 
 /* --- 안내 메시지 ----------------------------------------------------------- */
 
