@@ -3,7 +3,7 @@
 {% block content %}
 {% set active = 'UI-03' %}{% include "student/_nav.html" %}
 <section class="card" data-screen="UI-03">
-  <h1>UI-03 나의 예약 및 이용</h1>
+  <h1>나의 예약 및 이용</h1>
   {% if load_error %}
     <p class="notice error" data-result="load-error">{{ load_error }}</p>
   {% elif not items %}
