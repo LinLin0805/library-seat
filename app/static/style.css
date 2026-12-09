@@ -219,6 +219,8 @@ main .flash { max-width: none; }
   color: #4F483D;
 }
 .seat.selected { background: var(--blue); border-color: var(--text); }
+/* 선택한 좌석이 예약 불가일 때: × 표시와 빗금 배경은 유지하고 진한 테두리로 선택을 나타낸다. */
+.seat.unavailable.picked { border-color: var(--text); outline: 2px solid var(--text); outline-offset: 2px; }
 .seat.idle { background: var(--card); border-color: var(--line); }
 .entrance {
   align-self: center;
