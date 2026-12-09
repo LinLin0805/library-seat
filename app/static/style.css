@@ -482,3 +482,24 @@ button:active { transform: translateY(0) scale(0.98); box-shadow: none; filter: 
 @media (prefers-reduced-motion: reduce) {
   .flash.success, .flash.success::before { animation: none; }
 }
+
+/* --- 관리자 화면: 표 등장, 행 강조, 사이드 메뉴 피드백 (데이터·색 규칙은 그대로) ---------- */
+
+.admin-layout .table-scroll { animation: admin-rise 260ms ease-out both; }
+@keyframes admin-rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+/* 행 배경색(적용 중 등)은 유지하고 위에 옅은 강조만 겹친다 */
+table.data tbody tr td { transition: background-image 150ms ease; }
+table.data tbody tr:hover td {
+  background-image: linear-gradient(rgba(62, 90, 42, 0.07), rgba(62, 90, 42, 0.07));
+}
+.side-menu a { transition: background-color 150ms ease, color 150ms ease, transform 150ms ease; }
+.side-menu a:not(.active):hover { transform: translateX(2px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-layout .table-scroll { animation: none; }
+  .side-menu a { transition: none; }
+  .side-menu a:not(.active):hover { transform: none; }
+}
