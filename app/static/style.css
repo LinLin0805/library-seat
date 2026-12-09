@@ -408,6 +408,15 @@ tr[data-restricted="yes"] .cell-status { background: var(--error-bg); color: var
   .slot-form label { flex: 1 1 120px; }
   .slot-form label:first-child { flex-basis: 100%; }
   .slot-form input, .slot-form select { width: 100%; }
+  /* iOS Safari는 날짜 입력을 기본 컨트롤(appearance: auto)로 그려 안쪽 여백·테두리만큼 넓어진다.
+     기본 모양만 해제해 다른 입력 칸과 같은 테두리 상자 너비 계산을 따르게 한다. */
+  .slot-form input[type="date"] {
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .slot-form input[type="date"]::-webkit-date-and-time-value { min-width: 0; }
   .slot-form button { flex: 1 1 100%; }
   .badge { margin-left: 0; }
 }
