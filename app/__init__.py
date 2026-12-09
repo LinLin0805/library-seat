@@ -21,6 +21,8 @@ def create_app(test_config=None):
     if test_config is None:
         # 비밀 설정은 Git에서 제외된 instance/config.py 또는 환경 변수에서만 읽는다.
         app.config.from_pyfile("config.py", silent=True)
+        # 배포 환경 설정: FLASK_ 접두사 환경 변수 (예: FLASK_SESSION_COOKIE_SECURE=true)
+        app.config.from_prefixed_env()
         if os.environ.get("SECRET_KEY"):
             app.config["SECRET_KEY"] = os.environ["SECRET_KEY"]
         # 브라우저 확인용 별도 DB를 쓸 때만 지정한다 (예: instance/demo.sqlite).

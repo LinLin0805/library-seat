@@ -50,3 +50,22 @@ def test_local_setup_creates_secret_config_once(tmp_path):
     with pytest.raises(FileExistsError):
         write_config(tmp_path)
     assert path.read_text(encoding="utf-8") == content
+
+
+def _create_app_from_env(monkeypatch, tmp_path):
+    monkeypatch.setenv("SECRET_KEY", secrets.token_hex(16))
+    monkeypatch.setenv("LIBRARY_DATABASE", str(tmp_path / "env.sqlite"))
+    return create_app()
+
+
+def test_session_cookie_secure_from_environment(monkeypatch, tmp_path):
+    monkeypatch.setenv("FLASK_SESSION_COOKIE_SECURE", "true")
+    app = _create_app_from_env(monkeypatch, tmp_path)
+    assert app.config["SESSION_COOKIE_SECURE"] is True
+    assert app.config["DATABASE"] == str(tmp_path / "env.sqlite")
+
+
+def test_session_cookie_not_secure_by_default(monkeypatch, tmp_path):
+    monkeypatch.delenv("FLASK_SESSION_COOKIE_SECURE", raising=False)
+    app = _create_app_from_env(monkeypatch, tmp_path)
+    assert app.config["SESSION_COOKIE_SECURE"] is False
