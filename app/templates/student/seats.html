@@ -46,10 +46,11 @@
           {% for seat in row %}
             {% if slot %}
               {% set is_selected = selected and selected.seat_id == seat.seat_id %}
-              <a class="seat {{ 'selected' if is_selected else ('available' if seat.available else 'unavailable') }}"
-                 data-seat="{{ seat.seat_id }}" data-available="{{ 'yes' if seat.available else 'no' }}"
+              {# 예약 불가 좌석을 선택해도 × 표시를 유지하고 테두리로 선택을 나타낸다 (spec 2.3 UI-02 ②) #}
+              <a class="seat {{ 'selected' if is_selected and seat.available else ('available' if seat.available else 'unavailable') }}{{ ' picked' if is_selected and not seat.available }}"
+                 data-seat="{{ seat.seat_id }}" data-available="{{ 'yes' if seat.available else 'no' }}"{% if is_selected %} aria-current="true"{% endif %}
                  href="{{ url_for('student.seats', date=query.date, start=query.start, end=query.end, seat=seat.seat_id) }}">
-                {{ '✓' if is_selected else ('○' if seat.available else '×') }} {{ seat.seat_id }}
+                {{ '✓' if is_selected and seat.available else ('○' if seat.available else '×') }} {{ seat.seat_id }}
               </a>
             {% else %}
               <span class="seat idle" data-seat="{{ seat.seat_id }}">{{ seat.seat_id }}</span>

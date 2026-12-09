@@ -287,3 +287,33 @@ def test_concurrent_requests_save_only_one(app):
     outcomes = sorted(type(value).__name__ for value in results.values())
     assert outcomes == ["int", "str"]
     assert MSG_SEAT_TAKEN in [value for value in results.values() if isinstance(value, str)]
+
+
+def seat_anchor(html, seat_id):
+    """배치도에서 좌석 링크 전체(<a ...>표시</a>)."""
+    start = html.rindex("<a", 0, html.index(f'data-seat="{seat_id}"'))
+    return html[start : html.index("</a>", start)]
+
+
+def test_selected_unavailable_seat_keeps_unavailable_mark(client, login, fixed_clock, app):
+    """UI-02 ②: 예약 불가 좌석을 선택해도 배치도는 × 예약 불가를 유지하고, 선택은 테두리로 구분한다."""
+    insert_reservation(app, "U-002", "A-01", "10:00", "12:00")
+    fixed_clock.set(at("2026-12-14 20:00:00"))
+    login("student1")
+
+    html = client.get(f"/seats?date={DAY}&start=10:00&end=12:00&seat=A-01").get_data(as_text=True)
+    anchor = seat_anchor(html, "A-01")
+    assert 'class="seat unavailable picked"' in anchor
+    assert 'data-available="no"' in anchor and 'aria-current="true"' in anchor
+    assert "× A-01" in anchor and "✓" not in anchor
+    assert '<span data-field="slot-available">예약 불가</span>' in html
+    assert "예약하기</button>" not in html
+
+    # 예약 가능한 좌석을 선택하면 기존 표시(✓ 선택됨)를 그대로 쓴다
+    html = client.get(f"/seats?date={DAY}&start=10:00&end=12:00&seat=A-02").get_data(as_text=True)
+    anchor = seat_anchor(html, "A-02")
+    assert 'class="seat selected"' in anchor and "✓ A-02" in anchor
+    assert 'aria-current="true"' in anchor
+    unselected = seat_anchor(html, "A-01")
+    assert 'class="seat unavailable"' in unselected and "aria-current" not in unselected
+    assert "예약하기</button>" in html
