@@ -1,6 +1,10 @@
 {% extends "base.html" %}
 {% block title %}로그인{% endblock %}
 {% block content %}
+<div class="login-layout">
+  <div class="login-art">
+    <img src="{{ url_for('static', filename='img/library-illustration.svg') }}" alt="" width="480" height="400">
+  </div>
   <section class="card login">
     <h1>로그인</h1>
     <form method="post">
@@ -11,4 +15,5 @@
       <button type="submit">로그인</button>
     </form>
   </section>
+</div>
 {% endblock %}

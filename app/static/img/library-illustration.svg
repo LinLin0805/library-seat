@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 400" role="img" aria-hidden="true" focusable="false">
+  <!-- 도서관 열람실 일러스트 (자체 제작, 사이트 색상만 사용) -->
+  <!-- 배경 -->
+  <rect x="0" y="0" width="480" height="400" rx="28" fill="#F1EAD6"/>
+  <circle cx="392" cy="86" r="46" fill="#FFFCF4" opacity="0.7"/>
+
+  <!-- 책장 -->
+  <rect x="40" y="48" width="196" height="268" rx="10" fill="#2E3A2C"/>
+  <rect x="52" y="60" width="172" height="244" rx="4" fill="#FFFCF4"/>
+  <rect x="52" y="136" width="172" height="8" fill="#2E3A2C"/>
+  <rect x="52" y="220" width="172" height="8" fill="#2E3A2C"/>
+
+  <!-- 1단 책 -->
+  <rect x="60" y="80" width="18" height="56" rx="2" fill="#3E5A2A"/>
+  <rect x="80" y="72" width="14" height="64" rx="2" fill="#F5DE7A"/>
+  <rect x="96" y="86" width="20" height="50" rx="2" fill="#BFD3EE"/>
+  <rect x="118" y="76" width="12" height="60" rx="2" fill="#F2BCD6"/>
+  <rect x="132" y="82" width="18" height="54" rx="2" fill="#DCE6C0"/>
+  <rect x="158" y="84" width="16" height="52" rx="2" fill="#E4DDCD" transform="rotate(-12 166 136)"/>
+  <rect x="184" y="74" width="16" height="62" rx="2" fill="#3E5A2A"/>
+  <rect x="202" y="88" width="14" height="48" rx="2" fill="#F5DE7A"/>
+
+  <!-- 2단 책 -->
+  <rect x="60" y="162" width="16" height="58" rx="2" fill="#BFD3EE"/>
+  <rect x="78" y="156" width="20" height="64" rx="2" fill="#DCE6C0"/>
+  <rect x="100" y="168" width="14" height="52" rx="2" fill="#2E3A2C" opacity="0.85"/>
+  <rect x="116" y="160" width="18" height="60" rx="2" fill="#F2BCD6"/>
+  <rect x="136" y="166" width="14" height="54" rx="2" fill="#F5DE7A"/>
+  <rect x="166" y="196" width="50" height="10" rx="2" fill="#3E5A2A"/>
+  <rect x="170" y="206" width="44" height="14" rx="2" fill="#E4DDCD"/>
+
+  <!-- 3단 책 -->
+  <rect x="60" y="244" width="22" height="60" rx="2" fill="#F5DE7A"/>
+  <rect x="84" y="250" width="14" height="54" rx="2" fill="#3E5A2A"/>
+  <rect x="100" y="240" width="18" height="64" rx="2" fill="#BFD3EE"/>
+  <rect x="120" y="248" width="16" height="56" rx="2" fill="#DCE6C0"/>
+  <rect x="138" y="252" width="20" height="52" rx="2" fill="#F2BCD6"/>
+  <rect x="160" y="244" width="14" height="60" rx="2" fill="#E4DDCD"/>
+  <rect x="176" y="256" width="18" height="48" rx="2" fill="#2E3A2C" opacity="0.85"/>
+  <rect x="196" y="246" width="20" height="58" rx="2" fill="#F5DE7A"/>
+
+  <!-- 바닥 -->
+  <rect x="24" y="316" width="432" height="10" rx="5" fill="#E4DDCD"/>
+
+  <!-- 책상 -->
+  <rect x="252" y="246" width="196" height="16" rx="6" fill="#2E3A2C"/>
+  <rect x="266" y="262" width="12" height="56" rx="3" fill="#2E3A2C"/>
+  <rect x="422" y="262" width="12" height="56" rx="3" fill="#2E3A2C"/>
+
+  <!-- 스탠드 -->
+  <ellipse cx="404" cy="244" rx="22" ry="5" fill="#3E5A2A"/>
+  <rect x="401" y="176" width="6" height="68" rx="3" fill="#3E5A2A"/>
+  <path d="M404 180 L372 150" stroke="#3E5A2A" stroke-width="6" stroke-linecap="round"/>
+  <path d="M352 150 Q372 118 396 146 Z" fill="#DCE6C0" stroke="#3E5A2A" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M356 150 L392 148 L372 214 Z" fill="#F5DE7A" opacity="0.45"/>
+
+  <!-- 펼친 책 -->
+  <path d="M300 240 Q322 226 344 236 L344 246 Q322 236 300 246 Z" fill="#FFFCF4" stroke="#6B6355" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M344 236 Q366 226 386 240 L386 246 Q366 236 344 246 Z" fill="#FFFCF4" stroke="#6B6355" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M310 238 Q322 233 336 236 M352 236 Q364 233 376 238" stroke="#BFD3EE" stroke-width="2" fill="none"/>
+
+  <!-- 쌓인 책과 머그 -->
+  <rect x="262" y="232" width="40" height="8" rx="2" fill="#F2BCD6"/>
+  <rect x="266" y="224" width="34" height="8" rx="2" fill="#BFD3EE"/>
+  <rect x="264" y="240" width="42" height="6" rx="2" fill="#DCE6C0"/>
+  <rect x="418" y="226" width="16" height="18" rx="3" fill="#FFFCF4" stroke="#6B6355" stroke-width="2"/>
+  <path d="M434 230 q8 4 0 10" stroke="#6B6355" stroke-width="2" fill="none"/>
+
+  <!-- 의자 -->
+  <rect x="314" y="270" width="64" height="10" rx="5" fill="#DCE6C0" stroke="#3E5A2A" stroke-width="2"/>
+  <rect x="322" y="280" width="6" height="38" rx="3" fill="#3E5A2A"/>
+  <rect x="364" y="280" width="6" height="38" rx="3" fill="#3E5A2A"/>
+</svg>

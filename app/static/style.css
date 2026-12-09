@@ -377,3 +377,33 @@ tr[data-restricted="yes"] .cell-status { background: var(--pink); }
   .slot-form button { flex: 1 1 100%; }
   .badge { margin-left: 0; }
 }
+
+/* --- 로그인: 도서관 일러스트와 부드러운 등장 (자체 제작 SVG) ------------------------ */
+
+.login-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
+  gap: 32px;
+  align-items: center;
+  max-width: 880px;
+  margin: 40px auto;
+}
+.login-layout .login { margin: 0; width: 100%; }
+.login-art img { display: block; width: 100%; height: auto; }
+.login-art { animation: login-rise 280ms ease-out both; }
+.login-layout .login { animation: login-rise 280ms ease-out 60ms both; }
+
+@keyframes login-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (max-width: 800px) {
+  .login-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; margin: 16px auto; }
+  .login-art { max-width: 280px; width: 70%; margin: 0 auto; }
+  .login-layout .login { max-width: 400px; margin: 0 auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-art, .login-layout .login { animation: none; }
+}
