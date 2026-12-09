@@ -446,3 +446,39 @@ button:active { transform: translateY(0) scale(0.98); box-shadow: none; filter: 
   a.seat, button, .menu a { transition: none; }
   a.seat.available:hover, a.seat:active, button:hover, button:active { transform: none; }
 }
+
+/* --- 성공 안내: 부드러운 등장과 체크 표시 (문구·표시 조건은 그대로) ------------------- */
+
+.flash.success {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  animation: flash-in 240ms ease-out both;
+}
+.flash.success::before {
+  content: "✓";
+  content: "✓" / "";
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--sage-line);
+  color: var(--on-primary);
+  font-size: 0.85rem;
+  font-weight: 700;
+  animation: check-pop 300ms ease-out 80ms both;
+}
+@keyframes flash-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes check-pop {
+  from { opacity: 0; transform: scale(0.4); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash.success, .flash.success::before { animation: none; }
+}
